@@ -162,6 +162,29 @@ class HttpClient:
                     f"{last_error} (url: {url})"
                 ) from exc
 
+            text = raw.decode("utf-8", errors="replace")
+            if text.count("{") + text.count("[") > 512:
+                # Guard against deeply nested JSON even on Python 3.13+ where _json
+                # handles deeper nesting without raising RecursionError.
+                depth = 0
+                in_str = False
+                esc = False
+                for ch in text:
+                    if esc:
+                        esc = False
+                    elif ch == "\\" and in_str:
+                        esc = True
+                    elif ch == '"':
+                        in_str = not in_str
+                    elif not in_str:
+                        if ch in "{[":
+                            depth += 1
+                            if depth > 256:
+                                raise BackendError(
+                                    f"{backend_label} returned a non-JSON response (url: {url}): nesting is too deep"
+                                )
+                        elif ch in "}]" and depth > 0:
+                            depth -= 1
             try:
                 decoded = json.loads(raw.decode("utf-8"))
             except (UnicodeDecodeError, ValueError, RecursionError) as exc:

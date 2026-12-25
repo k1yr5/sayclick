@@ -246,6 +246,26 @@ def read_trace_events(path: str | Path) -> list[tuple[int, dict[str, Any]]]:
         text = raw.strip()
         if not text:
             continue
+        if text.count("{") + text.count("[") > 512:
+            depth = 0
+            in_str = False
+            esc = False
+            for ch in text:
+                if esc:
+                    esc = False
+                elif ch == "\\" and in_str:
+                    esc = True
+                elif ch == '"':
+                    in_str = not in_str
+                elif not in_str:
+                    if ch in "{[":
+                        depth += 1
+                        if depth > 256:
+                            raise TraceError(
+                                f"{trace_path}:{line_no}: invalid JSON: nesting is too deep"
+                            )
+                    elif ch in "}]" and depth > 0:
+                        depth -= 1
         try:
             decoded = json.loads(text)
         except RecursionError as exc:

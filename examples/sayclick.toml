@@ -1,69 +1,29 @@
-# sayclick example configuration.
+# sayclick Ollama local configuration example.
 #
 # Copy this file to `sayclick.toml` in the directory where you run sayclick,
-# or pass it with `sayclick --config path/to/sayclick.toml ...`.
-# You can also point SAYCLICK_CONFIG at it.
-#
-# Precedence: built-in defaults < sayclick.toml < environment variables.
-# API keys are NEVER stored here; they are read from environment variables:
-#   openai    -> OPENAI_API_KEY    (fallback: SAYCLICK_API_KEY)
-#   anthropic -> ANTHROPIC_API_KEY (fallback: SAYCLICK_API_KEY)
-#   ollama    -> none required     (optional: OLLAMA_API_KEY)
-#   mock      -> none required
+# or pass it with `sayclick --config examples/sayclick.toml ...`.
+# Requires a local Ollama server with vision models pulled.
 
 [model]
-# mock | openai | anthropic | ollama
-# The default is "mock": a key-free, offline, 3-step dry-run simulation.
-backend = "mock"
-
-# Optional model overrides. Leave these commented out to use the backend
-# defaults (mock: mock-planner/mock-fast, openai: gpt-4.1-mini/gpt-4.1-nano,
-# anthropic: claude-sonnet-4-5/claude-haiku-4-5,
-# ollama: qwen2.5vl:7b/qwen2.5vl:3b).
-# planners turn the goal into a bounded JSON plan; fast models choose each
-# micro-action from a downscaled screenshot.
-# planner = "gpt-4.1-mini"
-# fast = "gpt-4.1-nano"
-
-# Endpoint overrides. OpenAI-compatible servers usually include /v1.
-openai_base_url = "https://api.openai.com/v1"
-anthropic_base_url = "https://api.anthropic.com"
+backend = "ollama"
+planner = "qwen2.5vl:7b"
+fast = "qwen2.5vl:3b"
 ollama_base_url = "http://127.0.0.1:11434"
 
-# A generic override for whichever backend is active (also: SAYCLICK_API_BASE_URL).
-# base_url = "http://127.0.0.1:8080/v1"
-
 [hotkeys]
-# Kill switch: checked before every action and while waiting.
-# Supported: esc, f1-f12, pause, scroll_lock, insert, home, end, page_up, page_down.
 kill_switch = "esc"
 
 [capture]
-# Capture/decision cadence in live mode (dry-run/mock run as fast as possible).
 fps = 2.0
-# Frames are downscaled to this width before being sent to the model.
 max_width = 1280
-# JPEG quality for Pillow captures (the stdlib GDI fallback encodes PNG).
 jpeg_quality = 70
 
 [agent]
-# Hard budget on executed actions per run (including waits, excluding "done").
 max_steps = 12
-# Planner steps are bounded too.
 max_plan_steps = 8
-# How many fast-path micro-actions a single planned milestone may take before
-# the run stops cleanly with status "stalled".
 micro_steps_per_plan_step = 3
-# SAFE DEFAULT: dry-run simulates actions and never touches real input.
-# Set to false or pass --live to actually control mouse/keyboard.
-# The mock backend is always dry-run regardless of this setting.
 dry_run = true
-# Pause after each live input action so the UI can settle.
 settle_ms = 250
-# JSONL traces are written here (one run-<timestamp>-<id>.jsonl per run).
-trace_dir = "traces"
-# Per-request timeout for model backends.
-request_timeout_s = 30.0
-# HTTP retries for 429/5xx/transport errors. Separate from JSON repair retries,
-# which use this same number for malformed model output.
+trace_dir = "traces/ollama"
+request_timeout_s = 120.0
 max_retries = 2
