@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import math
 import os
@@ -194,15 +195,23 @@ def validate_backend(value: Any) -> str:
 
 
 def is_loopback_url(url: str) -> bool:
+    if not isinstance(url, str) or any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in url):
+        return False
     try:
-        host = (urlsplit(url).hostname or "").lower()
+        host = (urlsplit(url).hostname or "").lower().rstrip(".")
     except ValueError:
         return False
-    return (
-        host in {"localhost", "127.0.0.1", "::1", "0.0.0.0"}
-        or host.startswith("127.")
-        or host.endswith(".localhost")
-    )
+    if not host:
+        return False
+    if host == "localhost" or host.endswith(".localhost"):
+        return True
+    if host == "0.0.0.0":
+        # Unspecified IPv4 address: commonly used for local-only model servers.
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
 
 
 def resolve_api_key(backend: str, env: Mapping[str, str]) -> tuple[Optional[str], Optional[str]]:
@@ -210,8 +219,15 @@ def resolve_api_key(backend: str, env: Mapping[str, str]) -> tuple[Optional[str]
 
     for var in KEY_ENV_VARS.get(backend, ()):
         value = env.get(var)
-        if isinstance(value, str) and value.strip():
-            return value.strip(), var
+        if not isinstance(value, str) or not value.strip():
+            continue
+        if any(ord(ch) < 0x20 or ord(ch) > 0x7E for ch in value):
+            # Never echo the value: it may be a real credential.
+            raise ConfigError(
+                f"API key from {var} contains invalid characters; "
+                "use a printable ASCII key without control characters"
+            )
+        return value.strip(), var
     return None, None
 
 
@@ -228,12 +244,26 @@ def _validate_url(value: Any, label: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise ConfigError(f"{label} must be a non-empty http(s) URL")
     url = value.strip()
+    # Reject raw control characters before urlsplit silently strips some of them.
+    if any(ord(ch) < 0x20 or 0x7F <= ord(ch) <= 0x9F for ch in url):
+        raise ConfigError(f"{label} must not contain control characters")
     try:
         parts = urlsplit(url)
     except ValueError as exc:
         raise ConfigError(f"{label} is not a valid URL: {value!r}") from exc
     if parts.scheme not in ("http", "https") or not parts.netloc:
         raise ConfigError(f"{label} must be an http(s) URL, got {value!r}")
+    if any(ch.isspace() for ch in url):
+        raise ConfigError(f"{label} must not contain whitespace")
+    try:
+        host = parts.hostname
+        port = parts.port
+    except ValueError as exc:
+        raise ConfigError(f"{label} has an invalid host or port: {exc}") from exc
+    if not host:
+        raise ConfigError(f"{label} must include a host")
+    if port is not None and not 1 <= port <= 65535:
+        raise ConfigError(f"{label} port must be between 1 and 65535")
     return url.rstrip("/")
 
 
@@ -383,10 +413,12 @@ _INT_RE = re.compile(r"^[+-]?[0-9][0-9_]*$")
 _FLOAT_RE = re.compile(r"^[+-]?[0-9][0-9_]*(?:\.[0-9][0-9_]*)?(?:[eE][+-]?[0-9][0-9_]*)?$")
 
 
-def _parse_toml_scalar(raw: str, source: str, lineno: int) -> Any:
+def _parse_toml_scalar(raw: str, source: str, lineno: int, _depth: int = 0) -> Any:
     value = raw.strip()
     if not value:
         raise ConfigError(f"{source}:{lineno}: missing value")
+    if _depth > 32:
+        raise ConfigError(f"{source}:{lineno}: array values are nested too deeply")
     if value.startswith('"'):
         try:
             parsed = json.loads(value)
@@ -406,7 +438,7 @@ def _parse_toml_scalar(raw: str, source: str, lineno: int) -> Any:
         if not inner:
             return []
         return [
-            _parse_toml_scalar(item, source, lineno)
+            _parse_toml_scalar(item, source, lineno, _depth + 1)
             for item in _split_inline_items(inner, source, lineno)
         ]
     if value in ("true", "false"):
@@ -414,7 +446,10 @@ def _parse_toml_scalar(raw: str, source: str, lineno: int) -> Any:
     if _INT_RE.match(value):
         if "__" in value or value.endswith("_"):
             raise ConfigError(f"{source}:{lineno}: invalid integer literal {value!r}")
-        return int(value.replace("_", ""))
+        try:
+            return int(value.replace("_", ""))
+        except ValueError as exc:
+            raise ConfigError(f"{source}:{lineno}: invalid or too-large integer literal") from exc
     if _FLOAT_RE.match(value) and any(ch in value for ch in ".eE"):
         if "__" in value:
             raise ConfigError(f"{source}:{lineno}: invalid float literal {value!r}")
@@ -597,7 +632,7 @@ def load_config(
     if config_path is not None:
         try:
             text = config_path.read_text(encoding="utf-8-sig")
-        except OSError as exc:
+        except (OSError, UnicodeDecodeError) as exc:
             raise ConfigError(f"Could not read config file {config_path}: {exc}") from exc
         data = parse_toml_text(text, str(config_path))
         _apply_toml(cfg, data, str(config_path))

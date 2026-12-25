@@ -15,6 +15,7 @@ from .prompts import (
     build_planner_system,
     build_planner_user,
 )
+from .util import contains_surrogate
 
 MAX_PLAN_SUMMARY_CHARS = 500
 MAX_GOAL_CHARS = 500
@@ -65,6 +66,8 @@ def _clean_text(value: Any, label: str, max_chars: int, *, required: bool) -> st
         return ""
     if not isinstance(value, str):
         raise SchemaError(f"{label} must be a string, got {type(value).__name__}")
+    if contains_surrogate(value):
+        raise SchemaError(f"{label} must not contain invalid Unicode surrogate code points")
     cleaned = " ".join(value.split())
     if required and not cleaned:
         raise SchemaError(f"{label} must not be empty")
@@ -82,6 +85,8 @@ def parse_plan(text: str, *, max_steps: int = 8, default_goal: str = "") -> Plan
 
     raw_goal = data.get("goal")
     if raw_goal is None or (isinstance(raw_goal, str) and not raw_goal.strip()):
+        if contains_surrogate(default_goal):
+            raise SchemaError("goal must not contain invalid Unicode surrogate code points")
         goal = " ".join(default_goal.split())[:MAX_GOAL_CHARS]
         if not goal:
             raise SchemaError("goal is required and must be a non-empty string")
@@ -100,6 +105,10 @@ def parse_plan(text: str, *, max_steps: int = 8, default_goal: str = "") -> Plan
         for index, item in enumerate(raw_criteria):
             if not isinstance(item, str) or not item.strip():
                 raise SchemaError(f"success_criteria[{index}] must be a non-empty string")
+            if contains_surrogate(item):
+                raise SchemaError(
+                    f"success_criteria[{index}] must not contain invalid Unicode surrogate code points"
+                )
             criteria.append(" ".join(item.split())[:MAX_CRITERIA_CHARS])
 
     raw_steps = data.get("steps")
@@ -159,6 +168,8 @@ class Planner:
         cleaned = goal.strip() if isinstance(goal, str) else ""
         if not cleaned:
             raise AgentError("Goal must be non-empty text.")
+        if contains_surrogate(cleaned):
+            raise AgentError("Goal must not contain invalid Unicode surrogate code points.")
         system = build_planner_system(self.max_plan_steps)
         user = build_planner_user(cleaned, observation, self.max_plan_steps)
 

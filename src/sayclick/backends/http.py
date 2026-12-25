@@ -15,13 +15,26 @@ from ..errors import BackendAuthError, BackendError
 RETRYABLE_STATUS = frozenset({408, 409, 425, 429})
 
 
+def _valid_header_name(name: str) -> bool:
+    return bool(name) and all(
+        ch.isascii() and (ch.isalnum() or ch in "!#$%&'*+-.^_`|~") for ch in name
+    )
+
+
+def _valid_header_value(value: str) -> bool:
+    # Printable ASCII only: rejects CR/LF/NUL/control characters (header
+    # injection) and non-ASCII values (latin-1 encoding errors that could echo
+    # credential material in a raw ValueError).
+    return all(0x20 <= ord(ch) <= 0x7E for ch in value)
+
+
 def _extract_error_message(raw: bytes) -> str:
     text = raw.decode("utf-8", errors="replace").strip()
     message = text
     if text:
         try:
             decoded = json.loads(text)
-        except json.JSONDecodeError:
+        except (ValueError, RecursionError):
             decoded = None
         if isinstance(decoded, dict):
             err = decoded.get("error")
@@ -79,7 +92,9 @@ class HttpClient:
         backend_label: str = "backend",
     ) -> dict[str, Any]:
         try:
-            body = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
+            body = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode(
+                "utf-8", errors="backslashreplace"
+            )
         except (TypeError, ValueError) as exc:
             raise BackendError(f"Could not encode request for {backend_label}: {exc}") from exc
 
@@ -90,6 +105,13 @@ class HttpClient:
         }
         if headers:
             request_headers.update({str(k): str(v) for k, v in headers.items()})
+        for header_name, header_value in request_headers.items():
+            if not (_valid_header_name(header_name) and _valid_header_value(header_value)):
+                # Never include the offending value: it may be an API key.
+                raise BackendError(
+                    f"{backend_label} request failed: invalid HTTP header "
+                    "(control characters and non-ASCII bytes are not allowed)"
+                )
 
         attempts = self.max_retries + 1
         last_error = "unknown error"
@@ -122,6 +144,13 @@ class HttpClient:
                 raise BackendError(
                     f"{backend_label} request failed with HTTP {status}: {message}"
                 ) from exc
+            except ValueError:
+                # Defense in depth for malformed URLs/requests. Do not include
+                # the exception text: it may contain header or URL material.
+                raise BackendError(
+                    f"{backend_label} request failed: network error: invalid request or URL "
+                    f"(url: {url})"
+                ) from None
             except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException) as exc:
                 reason = getattr(exc, "reason", exc)
                 last_error = f"network error: {reason}"
@@ -135,7 +164,7 @@ class HttpClient:
 
             try:
                 decoded = json.loads(raw.decode("utf-8"))
-            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            except (UnicodeDecodeError, ValueError, RecursionError) as exc:
                 raise BackendError(
                     f"{backend_label} returned a non-JSON response (url: {url}): {exc}"
                 ) from exc

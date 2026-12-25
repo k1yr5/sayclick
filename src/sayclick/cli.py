@@ -35,6 +35,34 @@ EXIT_KILLED = 3
 EXIT_INTERRUPTED = 130
 
 
+def _configure_stdio() -> None:
+    """Make CLI output safe on Windows redirected stdout/stderr (e.g. cp1254).
+
+    Interactive Windows consoles are already UTF-8; pipes and files use the
+    ANSI code page, where emoji and RTL text raise UnicodeEncodeError. Writing
+    UTF-8 fixes that, and backslashreplace keeps lone surrogates printable.
+    """
+
+    for stream_name in ("stdout", "stderr"):
+        stream = getattr(sys, stream_name, None)
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is None:
+            continue
+        try:
+            reconfigure(encoding="utf-8", errors="backslashreplace")
+        except (AttributeError, OSError, ValueError):
+            continue
+
+
+def _render_json(payload: Any, *, what: str) -> str:
+    """Serialize strict JSON; never emit bare NaN/Infinity."""
+
+    try:
+        return json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False)
+    except (TypeError, ValueError) as exc:
+        raise SayClickError(f"Could not render {what} as strict JSON: {exc}") from exc
+
+
 # ---------------------------------------------------------------------------
 # Argument parser
 # ---------------------------------------------------------------------------
@@ -325,7 +353,7 @@ def _cmd_plan(args: argparse.Namespace, config: Config) -> int:
     )
     plan = planner.create_plan(args.goal)
     if args.json:
-        print(json.dumps(plan.to_dict(), indent=2, ensure_ascii=False), flush=True)
+        print(_render_json(plan.to_dict(), what="plan"), flush=True)
         return EXIT_OK
     print(
         f"Plan ({backend.name}, planner={backend.planner_model}, {len(plan.steps)} step(s), text-only)",
@@ -347,7 +375,7 @@ def _cmd_plan(args: argparse.Namespace, config: Config) -> int:
 def _cmd_replay(args: argparse.Namespace) -> int:
     result = replay_trace(args.trace)
     if args.json:
-        print(json.dumps(result.to_dict(), indent=2, ensure_ascii=False), flush=True)
+        print(_render_json(result.to_dict(), what="replay output"), flush=True)
         return EXIT_OK
     trace = result.trace
     print(f"Replay (dry-run) - {trace.path}", flush=True)
@@ -443,6 +471,7 @@ def _cmd_voice(args: argparse.Namespace, config: Config) -> int:
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
+    _configure_stdio()
     parser = build_parser()
     args = parser.parse_args(argv)
     env = os.environ

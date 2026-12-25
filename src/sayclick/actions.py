@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import Any, Mapping, Optional, Sequence
 
 from .errors import ActionValidationError
+from .util import contains_surrogate
 
 EXECUTABLE_ACTIONS: tuple[str, ...] = ("move", "click", "scroll", "wait", "type", "key")
 PLAN_HINT_ACTIONS: tuple[str, ...] = EXECUTABLE_ACTIONS
@@ -20,6 +21,10 @@ FASTPATH_ACTIONS: tuple[str, ...] = ("move", "click", "scroll", "wait", "type", 
 GEOMETRIC_ACTIONS: frozenset[str] = frozenset({"move", "click", "scroll"})
 BUTTONS: tuple[str, ...] = ("left", "right", "middle")
 SCROLL_DIRECTIONS: tuple[str, ...] = ("up", "down")
+
+# Frame dimensions are display pixel counts. The cap keeps normalized-coordinate
+# math safely inside finite float range while dwarfing any real display.
+MAX_FRAME_DIMENSION = 2**31 - 1
 
 MAX_TYPE_CHARS = 2000
 MAX_REASON_CHARS = 500
@@ -79,7 +84,14 @@ class Action:
 
 
 def _is_number(value: Any) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(float(value))
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        number = float(value)
+    except (OverflowError, ValueError):
+        # Arbitrarily large JSON integers cannot be converted to a finite float.
+        return False
+    return math.isfinite(number)
 
 
 def _is_int(value: Any) -> bool:
@@ -114,6 +126,8 @@ def _optional_reason(data: Mapping[str, Any], required: bool) -> str:
     reason = data["reason"]
     if not isinstance(reason, str):
         raise ActionValidationError("'reason' must be a string")
+    if contains_surrogate(reason):
+        raise ActionValidationError("'reason' must not contain invalid Unicode surrogate code points")
     reason = " ".join(reason.split())
     if required and not reason:
         raise ActionValidationError("'reason' must not be empty")
@@ -227,6 +241,8 @@ def parse_action(
         text = obj.get("text")
         if not isinstance(text, str) or not text:
             raise ActionValidationError("type.text is required and must be a non-empty string")
+        if contains_surrogate(text):
+            raise ActionValidationError("type.text must not contain invalid Unicode surrogate code points")
         if len(text) > MAX_TYPE_CHARS:
             raise ActionValidationError(f"type.text must be at most {MAX_TYPE_CHARS} characters")
         return Action(kind=kind, text=text, reason=reason, step_complete=step_complete)
@@ -235,6 +251,8 @@ def parse_action(
         raw_key = obj.get("key")
         if not isinstance(raw_key, str) or not raw_key.strip():
             raise ActionValidationError("key.key is required and must be a non-empty string")
+        if contains_surrogate(raw_key):
+            raise ActionValidationError("key.key must not contain invalid Unicode surrogate code points")
         if any(ord(ch) < 32 or ord(ch) == 127 for ch in raw_key):
             raise ActionValidationError("key.key must not contain control characters")
         key = raw_key.strip()
@@ -249,6 +267,10 @@ def parse_action(
 def _positive_dimension(value: Any, name: str) -> int:
     if not _is_int(value) or value <= 0:
         raise ActionValidationError(f"frame {name} must be a positive integer, got {value!r}")
+    if value > MAX_FRAME_DIMENSION:
+        raise ActionValidationError(
+            f"frame {name} is too large (maximum {MAX_FRAME_DIMENSION}), got {value!r}"
+        )
     return value
 
 
@@ -268,6 +290,10 @@ def resolve_pixel(
     height = _positive_dimension(frame_height, "height")
     if action.x is None or action.y is None:
         raise ActionValidationError(f"{action.kind} has no coordinates to resolve")
+    if not (_is_number(action.x) and _is_number(action.y)):
+        raise ActionValidationError(
+            f"{action.kind} coordinates ({action.x!r}, {action.y!r}) must be finite numbers"
+        )
     if not (0.0 <= action.x <= 1.0 and 0.0 <= action.y <= 1.0):
         raise ActionValidationError(
             f"{action.kind} coordinates ({action.x!r}, {action.y!r}) are outside normalized bounds [0, 1]"

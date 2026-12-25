@@ -26,6 +26,7 @@ from .planner import Plan, Planner
 from .safety import KillSwitch
 from .screen import ScreenFrame, capture_screen, make_synthetic_frame
 from .trace import TRACE_VERSION, TraceWriter, default_trace_path
+from .util import contains_surrogate
 
 EventCallback = Callable[[dict[str, Any]], None]
 
@@ -112,9 +113,9 @@ class Agent:
         )
 
         self._owns_kill_switch = False
+        self._kill_switch: Optional[Any] = None
         if executor is None:
             if self.dry_run:
-                self._kill_switch: Optional[Any] = None
                 self.executor = ActionExecutor(
                     dry_run=True, kill_switch=None, settle_ms=config.settle_ms
                 )
@@ -126,6 +127,23 @@ class Agent:
                     kill_switch=self._kill_switch,
                     settle_ms=config.settle_ms,
                 )
+        elif self.dry_run:
+            # Never let an injected live executor bypass dry-run or mock mode.
+            # Only a real ActionExecutor is trusted after forcing dry_run=True;
+            # unknown custom executors are replaced with a safe dry-run executor.
+            forced = False
+            if isinstance(executor, ActionExecutor):
+                try:
+                    executor.dry_run = True
+                    forced = executor.dry_run is True
+                except Exception:
+                    forced = False
+            self.executor = (
+                executor
+                if forced
+                else ActionExecutor(dry_run=True, kill_switch=None, settle_ms=config.settle_ms)
+            )
+            self._kill_switch = None
         else:
             self.executor = executor
             self._kill_switch = getattr(executor, "kill_switch", None)
@@ -228,6 +246,8 @@ class Agent:
         cleaned_goal = goal.strip() if isinstance(goal, str) else ""
         if not cleaned_goal:
             raise AgentError("Goal must be non-empty text.")
+        if contains_surrogate(cleaned_goal):
+            raise AgentError("Goal must not contain invalid Unicode surrogate code points.")
 
         path = Path(trace_path) if trace_path is not None else default_trace_path(self.config.trace_dir)
         trace = TraceWriter(path)

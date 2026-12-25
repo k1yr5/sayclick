@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -11,6 +12,7 @@ from typing import Any, Mapping, Optional
 
 from .actions import (
     EXECUTABLE_ACTIONS,
+    MAX_FRAME_DIMENSION,
     Action,
     describe_action,
     parse_action,
@@ -26,7 +28,27 @@ REPLAYABLE_STATUSES = ("dry_run", "executed")
 def _positive_int(value: Any, label: str, path: Path, line: int) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
         raise TraceError(f"{path}:{line}: {label} must be a positive integer, got {value!r}")
+    if value > MAX_FRAME_DIMENSION:
+        raise TraceError(
+            f"{path}:{line}: {label} is too large (maximum {MAX_FRAME_DIMENSION}), got {value!r}"
+        )
     return value
+
+
+def _non_finite_in(value: Any) -> Optional[float]:
+    """Return the first NaN/Infinity found in a JSON-like value, if any."""
+
+    pending = [value]
+    while pending:
+        item = pending.pop()
+        if isinstance(item, float):
+            if not math.isfinite(item):
+                return item
+        elif isinstance(item, Mapping):
+            pending.extend(item.values())
+        elif isinstance(item, (list, tuple)):
+            pending.extend(item)
+    return None
 
 
 def _extract_frame_dims(frame: Any, path: Path, line: int, label: str) -> tuple[int, int]:
@@ -45,8 +67,10 @@ class TraceWriter:
         self._clock = clock
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            self._fh = self.path.open("w", encoding="utf-8", newline="\n")
-        except OSError as exc:
+            self._fh = self.path.open(
+                "w", encoding="utf-8", errors="backslashreplace", newline="\n"
+            )
+        except (OSError, UnicodeError) as exc:
             raise TraceError(f"Could not open trace file {self.path}: {exc}") from exc
         self._closed = False
 
@@ -214,7 +238,7 @@ def read_trace_events(path: str | Path) -> list[tuple[int, dict[str, Any]]]:
         raise TraceError(f"Trace path is not a file: {trace_path}")
     try:
         lines = trace_path.read_text(encoding="utf-8-sig").splitlines()
-    except (OSError, UnicodeDecodeError) as exc:
+    except (OSError, UnicodeError) as exc:
         raise TraceError(f"Could not read trace file {trace_path}: {exc}") from exc
 
     events: list[tuple[int, dict[str, Any]]] = []
@@ -224,8 +248,13 @@ def read_trace_events(path: str | Path) -> list[tuple[int, dict[str, Any]]]:
             continue
         try:
             decoded = json.loads(text)
-        except json.JSONDecodeError as exc:
-            raise TraceError(f"{trace_path}:{line_no}: invalid JSON: {exc.msg}") from exc
+        except RecursionError as exc:
+            raise TraceError(
+                f"{trace_path}:{line_no}: invalid JSON: nesting is too deep"
+            ) from exc
+        except ValueError as exc:
+            detail = exc.msg if isinstance(exc, json.JSONDecodeError) else str(exc)
+            raise TraceError(f"{trace_path}:{line_no}: invalid JSON: {detail}") from exc
         if not isinstance(decoded, dict):
             raise TraceError(
                 f"{trace_path}:{line_no}: expected a JSON object, got {type(decoded).__name__}"
@@ -330,6 +359,15 @@ def replay_trace(path: str | Path) -> ReplayResult:
     """Re-enact recorded actions as a validated dry-run (never touches input)."""
 
     trace = load_trace(path)
+    # JSONL loaders tolerate NaN/Infinity enough to produce targeted action
+    # errors, but replay output must stay strict RFC 8259 JSON.
+    for event in trace.events:
+        bad = _non_finite_in(event)
+        if bad is not None:
+            raise TraceError(
+                f"{trace.path}: trace event {event.get('type')!r} contains a non-finite "
+                f"number ({bad!r}); replay output must be strict JSON"
+            )
     steps: list[ReplayStep] = []
     replayed = 0
     skipped = 0

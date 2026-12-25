@@ -48,55 +48,62 @@ def extract_json_object(text: str) -> dict[str, Any]:
     if source.startswith("["):
         raise SchemaError("expected a single JSON object, got a JSON array; do not wrap it in a list")
 
-    length = len(source)
-    index = 0
+    # Build the brace nesting forest in one linear pass. Quotes only matter
+    # once at least one "{" is open, so prose quotes before an object are ignored.
+    roots: list[list[Any]] = []
+    stack: list[list[Any]] = []
+    in_string = False
+    escaped = False
+    for index, ch in enumerate(source):
+        if in_string:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_string = False
+            continue
+        if ch == "{":
+            # Node layout: [start index, end index or -1 if unclosed, children].
+            node: list[Any] = [index, -1, []]
+            if stack:
+                stack[-1][2].append(node)
+            else:
+                roots.append(node)
+            stack.append(node)
+            in_string = False
+            escaped = False
+        elif ch == "}" and stack:
+            node = stack.pop()
+            node[1] = index
+        elif ch == '"' and stack:
+            in_string = True
+            escaped = False
+
+    # Walk candidates in source order without recursion. A balanced node is
+    # tried once; if it fails to parse, its descendants are skipped (matching
+    # the old "jump past this object" behavior). Unclosed nodes are transparent,
+    # so a stray "{" in prose does not hide a later complete object.
     parse_error: Optional[Exception] = None
     non_object_error: Optional[str] = None
-    while index < length:
-        if source[index] != "{":
-            index += 1
-            continue
-        depth = 0
-        in_string = False
-        escaped = False
-        end = -1
-        for cursor in range(index, length):
-            ch = source[cursor]
-            if in_string:
-                if escaped:
-                    escaped = False
-                elif ch == "\\":
-                    escaped = True
-                elif ch == '"':
-                    in_string = False
-                continue
-            if ch == '"':
-                in_string = True
-            elif ch == "{":
-                depth += 1
-            elif ch == "}":
-                depth -= 1
-                if depth == 0:
-                    end = cursor
-                    break
+    pending: list[list[Any]] = list(reversed(roots))
+    while pending:
+        node = pending.pop()
+        start, end, children = node
         if end == -1:
-            # Unbalanced opening brace: skip it and keep scanning (prose may
-            # contain a stray "{" before the real object).
-            index += 1
+            pending.extend(reversed(children))
             continue
-        candidate = source[index : end + 1]
+        candidate = source[start : end + 1]
         try:
             decoded = json.loads(candidate, parse_constant=_reject_json_constant)
-        except (json.JSONDecodeError, ValueError) as exc:
+        except (json.JSONDecodeError, ValueError, RecursionError) as exc:
             if parse_error is None:
                 parse_error = exc
-            index = end + 1
             continue
         if isinstance(decoded, dict):
             return decoded
         if non_object_error is None:
             non_object_error = f"expected a JSON object, got {type(decoded).__name__}"
-        index = end + 1
 
     if parse_error is not None:
         raise SchemaError(f"could not parse JSON object: {parse_error}") from parse_error
