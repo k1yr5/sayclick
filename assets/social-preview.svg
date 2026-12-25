@@ -1,0 +1,159 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-labelledby="spTitle spDesc">
+  <title id="spTitle">sayclick — Say it. It clicks.</title>
+  <desc id="spDesc">Social preview card: sayclick wordmark, the tagline Say it. It clicks., backend and safety chips, and a live session card where two spoken commands turn into six clicks, drags and keystrokes.</desc>
+  <defs>
+    <linearGradient id="spBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#05080F"/>
+      <stop offset="0.5" stop-color="#0A1222"/>
+      <stop offset="1" stop-color="#060A14"/>
+    </linearGradient>
+    <linearGradient id="spEdge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3EE6FF"/>
+      <stop offset="1" stop-color="#7A5CFF"/>
+    </linearGradient>
+    <linearGradient id="spArrow" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#A6F4FF"/>
+    </linearGradient>
+    <linearGradient id="spAccent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#3EE6FF"/>
+      <stop offset="1" stop-color="#7A5CFF"/>
+    </linearGradient>
+    <radialGradient id="spGlowA" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#3EE6FF" stop-opacity="0.26"/>
+      <stop offset="1" stop-color="#3EE6FF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="spGlowB" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#7A5CFF" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#7A5CFF" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="spGrid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0 H0 V40" fill="none" stroke="#1C2C49" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="spFade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#070B14" stop-opacity="0.92"/>
+      <stop offset="0.6" stop-color="#070B14" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#070B14" stop-opacity="0.80"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1280" height="640" fill="url(#spBg)"/>
+  <rect width="1280" height="640" fill="url(#spGrid)" opacity="0.32"/>
+  <rect width="1280" height="640" fill="url(#spFade)"/>
+  <circle cx="150" cy="180" r="420" fill="url(#spGlowA)"/>
+  <circle cx="1090" cy="560" r="380" fill="url(#spGlowB)"/>
+  <rect x="0" y="0" width="1280" height="4" fill="url(#spAccent)"/>
+
+  <!-- mark -->
+  <g transform="translate(88 92) scale(1.1)">
+    <rect x="0" y="0" width="128" height="128" rx="30" fill="#0C1426"/>
+    <rect x="1.25" y="1.25" width="125.5" height="125.5" rx="28.75" fill="none" stroke="url(#spEdge)" stroke-width="2.5"/>
+    <rect x="30" y="50" width="8" height="28" rx="4" fill="#3EE6FF"/>
+    <rect x="46" y="38" width="8" height="52" rx="4" fill="#3EE6FF"/>
+    <rect x="62" y="46" width="8" height="36" rx="4" fill="#8EECFF"/>
+    <g fill="none" stroke="#3EE6FF" stroke-width="5" stroke-linecap="round">
+      <path d="M82.8 35.2 A20 20 0 0 1 96 54"/>
+      <path d="M86.9 23.9 A32 32 0 0 1 108 54" opacity="0.65"/>
+    </g>
+    <path d="M74 52 L74 107.4 L86.2 95.9 L94.9 114.1 L102.3 110.6 L93.7 92.6 L110.5 92.6 Z" fill="url(#spArrow)" stroke="#0C1426" stroke-width="2" stroke-linejoin="round"/>
+  </g>
+
+  <!-- wordmark -->
+  <text x="84" y="344" font-family="'Segoe UI', 'SF Pro Display', 'Helvetica Neue', Inter, Arial, sans-serif" font-size="134" font-weight="800" letter-spacing="-4.5"><tspan fill="#F2F7FF">say</tspan><tspan fill="#3EE6FF">click</tspan></text>
+
+  <!-- tagline -->
+  <text x="90" y="408" font-family="'Segoe UI', 'SF Pro Display', 'Helvetica Neue', Inter, Arial, sans-serif" font-size="42" font-weight="700" letter-spacing="0.3"><tspan fill="#EAF3FF">Say it. </tspan><tspan fill="#3EE6FF">It clicks.</tspan></text>
+
+  <!-- subline -->
+  <text x="90" y="458" font-family="'Segoe UI', 'SF Pro Display', 'Helvetica Neue', Inter, Arial, sans-serif" font-size="21" font-weight="500" fill="#9FB3CE">A voice + screen computer-use agent that works with</text>
+  <text x="90" y="488" font-family="'Segoe UI', 'SF Pro Display', 'Helvetica Neue', Inter, Arial, sans-serif" font-size="21" font-weight="500" fill="#9FB3CE">any model: cloud APIs, local Ollama, or the mock backend.</text>
+
+  <!-- chips, row 1 -->
+  <g font-family="'Cascadia Code', 'JetBrains Mono', Consolas, 'SF Mono', Menlo, monospace" font-size="15">
+    <rect x="88" y="520" width="190" height="36" rx="18" fill="#0D1730" stroke="#22375A" stroke-width="1.5"/>
+    <text x="102" y="543" fill="#BFE7F5">OpenAI-compatible</text>
+    <rect x="288" y="520" width="109" height="36" rx="18" fill="#0D1730" stroke="#22375A" stroke-width="1.5"/>
+    <text x="302" y="543" fill="#BFE7F5">Anthropic</text>
+    <rect x="407" y="520" width="136" height="36" rx="18" fill="#0D1730" stroke="#22375A" stroke-width="1.5"/>
+    <text x="421" y="543" fill="#BFE7F5">Ollama local</text>
+    <rect x="553" y="520" width="64" height="36" rx="18" fill="#0D1730" stroke="#22375A" stroke-width="1.5"/>
+    <text x="567" y="543" fill="#BFE7F5">Mock</text>
+
+    <!-- chips, row 2 -->
+    <rect x="88" y="568" width="145" height="36" rx="18" fill="#0D1730" stroke="#22375A" stroke-width="1.5"/>
+    <text x="102" y="591" fill="#BFE7F5">Dry-run first</text>
+    <rect x="243" y="568" width="118" height="36" rx="18" fill="#0D1730" stroke="#22375A" stroke-width="1.5"/>
+    <text x="257" y="591" fill="#BFE7F5">Full trace</text>
+    <rect x="371" y="568" width="55" height="36" rx="18" fill="#0D1730" stroke="#22375A" stroke-width="1.5"/>
+    <text x="385" y="591" fill="#BFE7F5">MIT</text>
+    <rect x="436" y="568" width="199" height="36" rx="18" fill="#0D1730" stroke="#22375A" stroke-width="1.5"/>
+    <text x="450" y="591" fill="#BFE7F5">Win · macOS · Linux</text>
+  </g>
+
+  <!-- session card -->
+  <g>
+    <rect x="772" y="86" width="436" height="468" rx="24" fill="#0B1324" stroke="#243553" stroke-width="1.5"/>
+    <rect x="796" y="86" width="388" height="2.5" fill="url(#spAccent)" opacity="0.75"/>
+
+    <circle cx="808" cy="114" r="5" fill="#3EE6FF"/>
+    <circle cx="824" cy="114" r="5" fill="#7A5CFF"/>
+    <circle cx="840" cy="114" r="5" fill="#2A3A57"/>
+    <text x="880" y="119" font-family="'Cascadia Code', 'JetBrains Mono', Consolas, 'SF Mono', Menlo, monospace" font-size="14" fill="#7F93B0">sayclick · live session</text>
+    <line x1="796" y1="138" x2="1184" y2="138" stroke="#1B2942" stroke-width="1"/>
+
+    <!-- listening panel -->
+    <rect x="796" y="156" width="388" height="88" rx="14" fill="#0D1930" stroke="#1E3252" stroke-width="1.5"/>
+    <g fill="#3EE6FF">
+      <rect x="814" y="195" width="5.5" height="10" rx="2.75" opacity="0.45"/>
+      <rect x="826.5" y="191" width="5.5" height="18" rx="2.75" opacity="0.6"/>
+      <rect x="839" y="185" width="5.5" height="30" rx="2.75" opacity="0.8"/>
+      <rect x="851.5" y="177" width="5.5" height="46" rx="2.75"/>
+      <rect x="864" y="188" width="5.5" height="24" rx="2.75" opacity="0.75"/>
+      <rect x="876.5" y="173" width="5.5" height="54" rx="2.75"/>
+      <rect x="889" y="181" width="5.5" height="38" rx="2.75" opacity="0.85"/>
+      <rect x="901.5" y="190" width="5.5" height="20" rx="2.75" opacity="0.65"/>
+      <rect x="914" y="175" width="5.5" height="50" rx="2.75"/>
+      <rect x="926.5" y="169" width="5.5" height="62" rx="2.75"/>
+      <rect x="939" y="183" width="5.5" height="34" rx="2.75" opacity="0.8"/>
+      <rect x="951.5" y="172" width="5.5" height="56" rx="2.75"/>
+      <rect x="964" y="187" width="5.5" height="26" rx="2.75" opacity="0.7"/>
+      <rect x="976.5" y="178" width="5.5" height="44" rx="2.75" opacity="0.9"/>
+      <rect x="989" y="191" width="5.5" height="18" rx="2.75" opacity="0.6"/>
+      <rect x="1001.5" y="184" width="5.5" height="32" rx="2.75" opacity="0.8"/>
+      <rect x="1014" y="193" width="5.5" height="14" rx="2.75" opacity="0.5"/>
+      <rect x="1026.5" y="188" width="5.5" height="24" rx="2.75" opacity="0.7"/>
+      <rect x="1039" y="196" width="5.5" height="8" rx="2.75" opacity="0.4"/>
+    </g>
+    <circle cx="1058" cy="200.5" r="4" fill="#3EE6FF"/>
+    <text x="1070" y="205" font-family="'Cascadia Code', 'JetBrains Mono', Consolas, 'SF Mono', Menlo, monospace" font-size="12" fill="#6F86A6">listening</text>
+
+    <!-- transcript -->
+    <g font-family="'Cascadia Code', 'JetBrains Mono', Consolas, 'SF Mono', Menlo, monospace" font-size="14.5">
+      <text x="796" y="286"><tspan fill="#3EE6FF">you › </tspan><tspan fill="#EAF2FF">file the Q4 report in Done</tspan></text>
+      <text x="796" y="316" fill="#8EA3C0">  → look() · found "Q4-report.pdf"</text>
+      <text x="796" y="346" fill="#8EA3C0">  → click(612, 240) · drag → Done</text>
+      <text x="796" y="376" fill="#7FE9FF">  → 3 actions · done in 2.1 s</text>
+      <text x="796" y="414"><tspan fill="#3EE6FF">you › </tspan><tspan fill="#EAF2FF">now open it and zoom to 150%</tspan></text>
+      <text x="796" y="444" fill="#8EA3C0">  → click(430, 260) · press("+") ×3</text>
+    </g>
+
+    <line x1="796" y1="486" x2="1184" y2="486" stroke="#1B2942" stroke-width="1"/>
+    <g fill="#3EE6FF">
+      <rect x="796" y="513" width="3" height="8" rx="1.5" opacity="0.55"/>
+      <rect x="802" y="508" width="3" height="18" rx="1.5" opacity="0.8"/>
+      <rect x="808" y="504" width="3" height="26" rx="1.5"/>
+      <rect x="814" y="510" width="3" height="14" rx="1.5" opacity="0.75"/>
+      <rect x="820" y="515" width="3" height="5" rx="1.5" opacity="0.5"/>
+    </g>
+    <text x="838" y="522" font-family="'Cascadia Code', 'JetBrains Mono', Consolas, 'SF Mono', Menlo, monospace" font-size="12.5" fill="#6F86A6">6 actions · 4.2 s · local model</text>
+
+    <!-- click cursor with ripple, overlapping the card corner -->
+    <g fill="none" stroke="#3EE6FF" stroke-width="4" stroke-linecap="round">
+      <path d="M1165.7 494.7 A22 22 0 0 1 1182 516"/>
+      <path d="M1169.3 481.2 A36 36 0 0 1 1196 516" opacity="0.6"/>
+    </g>
+    <g transform="translate(1160 516) scale(1.15)">
+      <path d="M0 0 L0 41 L10.4 31 L17.4 45.5 L23.4 42.6 L16.6 28.6 L28 28.6 Z" fill="url(#spArrow)" stroke="#0B1324" stroke-width="2" stroke-linejoin="round"/>
+    </g>
+  </g>
+</svg>

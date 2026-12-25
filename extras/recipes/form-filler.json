@@ -1,0 +1,13 @@
+{
+  "name": "CSV-to-Web-Form Filler (stop before Submit)",
+  "description": "Fill a repetitive web form from a local CSV file and stop before every Submit so a human can review the values and submit manually.",
+  "goal": "Open the file ~/sayclick-demo/attendees.csv and use it to fill the event registration form at http://localhost:8000/register in my browser. For the first attendee row, enter full name, email address, organization, ticket type, and dietary notes exactly as they appear in the CSV. Fill every field, then STOP without clicking Submit and report the values you entered so I can review them and click Submit myself. Never click Submit, payment, login, delete, or CAPTCHA controls. If a CAPTCHA, payment page, login prompt, or error message appears, stop immediately and tell me.",
+  "steps_hint": [
+    "Open the CSV, read the header row, and map each column to its form field before touching the browser.",
+    "Open the form page and fill one attendee's five fields without clicking Submit.",
+    "Stop and report the entered values for human review; the human clicks Submit.",
+    "For the next attendee, start a new single-row run with an updated goal such as 'fill row 3'; keep your own log of submissions if needed."
+  ],
+  "safety_notes": "Use test or explicitly consented data only. sayclick 0.1.0 has no interactive confirmation prompt: this recipe stops before Submit and the human clicks Submit. It never bypasses CAPTCHAs and never enters payment details. Run with --dry-run first to verify the field mapping and entry order, and redact personal data before sharing the trace (typed text is recorded in traces).",
+  "dry_run_first": true
+}

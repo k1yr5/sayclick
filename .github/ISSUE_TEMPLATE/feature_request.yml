@@ -1,0 +1,104 @@
+name: Feature request
+description: Suggest a new capability, a workflow improvement, or a change to how sayclick behaves.
+title: "[Feature]: "
+labels: ["enhancement", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for sharing an idea. Tell us about the problem first; the best proposals describe what you are trying to do and what gets in the way today.
+
+        Looking to add a new model provider instead? Use the **Backend request** template. Found a bug? Use the **Bug report** template. Found a security problem? Follow `SECURITY.md` instead of opening a public issue.
+
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Preflight checklist
+      options:
+        - label: I searched existing issues and discussions and this idea has not been proposed yet.
+          required: true
+        - label: This request is about sayclick itself, not a feature of the underlying model or a third-party app.
+          required: true
+        - label: I removed API keys, tokens, and private screen content from any examples below.
+          required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+      description: Describe the task or workflow that is hard, slow, or impossible with sayclick today. Concrete examples help more than abstract wishes.
+      placeholder: "When I ask sayclick to ..., it ..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: What should sayclick do? Describe the behavior you expect, including how the agent should act (or refuse to act) in risky situations.
+      placeholder: "sayclick should ..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: example
+    attributes:
+      label: Example goal or usage
+      description: Show the voice command, CLI invocation, or natural-language goal you would like to use, and what a successful run would look like.
+      value: |
+        Goal: "..."
+
+        Expected behavior:
+        - ...
+        - ...
+      render: text
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part of sayclick does this touch?
+      options:
+        - Voice input / speech-to-text
+        - Screen capture and perception
+        - Agent loop, planning, or prompts
+        - Action executor / safety guardrails
+        - Model backends
+        - CLI, configuration, or tracing
+        - Docs, examples, or extras recipes
+        - Not sure
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Other ways this could work, workarounds you use today, or similar tools that already solve it well. Optional but helpful.
+      placeholder: "Today I work around this by ..."
+    validations:
+      required: false
+
+  - type: dropdown
+    id: safety-impact
+    attributes:
+      label: Safety impact
+      description: Would this change what actions sayclick can take on its own, or what it can do without asking you first?
+      options:
+        - No safety impact (docs, ergonomics, read-only additions)
+        - Needs review (new action type, new confirmation prompt, or new data leaves the machine)
+        - Runs unattended or touches destructive actions
+        - Not sure
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: contribution
+    attributes:
+      label: Contribution
+      options:
+        - label: I would be willing to open a pull request for this feature (with guidance if needed).
+          required: false
+        - label: I agree to follow this project's Code of Conduct.
+          required: true

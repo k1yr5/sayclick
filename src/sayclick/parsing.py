@@ -1,0 +1,212 @@
+"""Robust JSON extraction and the shared repair-retry loop."""
+
+from __future__ import annotations
+
+import json
+from typing import Any, Callable, Optional, TypeVar
+
+from .backends.base import Backend, ChatRequest
+from .errors import ModelFormatError, SchemaError
+from .prompts import REPAIR_SYSTEM
+from .screen import ScreenFrame
+
+T = TypeVar("T")
+EventSink = Callable[[str, dict[str, Any]], None]
+
+
+def _reject_json_constant(value: str) -> Any:
+    raise ValueError(f"non-standard JSON constant {value!r} is not allowed")
+
+
+def _unwrap_code_fence(text: str) -> str:
+    stripped = text.strip()
+    if not stripped.startswith("```"):
+        return stripped
+    first_newline = stripped.find("\n")
+    if first_newline == -1:
+        return stripped
+    closing = stripped.rfind("```")
+    if closing <= first_newline:
+        return stripped
+    inner = stripped[first_newline + 1 : closing].strip()
+    return inner or stripped
+
+
+def extract_json_object(text: str) -> dict[str, Any]:
+    """Extract the first valid JSON object from raw model text.
+
+    Handles plain JSON, fenced code blocks, and prose around the object.
+    Balanced-brace scanning respects strings and escapes, so braces inside
+    text values do not confuse it. Raises :class:`SchemaError` otherwise.
+    """
+
+    if not isinstance(text, str):
+        raise SchemaError(f"expected model text, got {type(text).__name__}")
+    source = _unwrap_code_fence(text.lstrip("\ufeff"))
+    if not source:
+        raise SchemaError("model returned an empty response; expected a JSON object")
+    if source.startswith("["):
+        raise SchemaError("expected a single JSON object, got a JSON array; do not wrap it in a list")
+
+    length = len(source)
+    index = 0
+    parse_error: Optional[Exception] = None
+    non_object_error: Optional[str] = None
+    while index < length:
+        if source[index] != "{":
+            index += 1
+            continue
+        depth = 0
+        in_string = False
+        escaped = False
+        end = -1
+        for cursor in range(index, length):
+            ch = source[cursor]
+            if in_string:
+                if escaped:
+                    escaped = False
+                elif ch == "\\":
+                    escaped = True
+                elif ch == '"':
+                    in_string = False
+                continue
+            if ch == '"':
+                in_string = True
+            elif ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    end = cursor
+                    break
+        if end == -1:
+            # Unbalanced opening brace: skip it and keep scanning (prose may
+            # contain a stray "{" before the real object).
+            index += 1
+            continue
+        candidate = source[index : end + 1]
+        try:
+            decoded = json.loads(candidate, parse_constant=_reject_json_constant)
+        except (json.JSONDecodeError, ValueError) as exc:
+            if parse_error is None:
+                parse_error = exc
+            index = end + 1
+            continue
+        if isinstance(decoded, dict):
+            return decoded
+        if non_object_error is None:
+            non_object_error = f"expected a JSON object, got {type(decoded).__name__}"
+        index = end + 1
+
+    if parse_error is not None:
+        raise SchemaError(f"could not parse JSON object: {parse_error}") from parse_error
+    if non_object_error is not None:
+        raise SchemaError(non_object_error)
+    raise SchemaError("no JSON object found in model output")
+
+
+def _clip(text: str, limit: int) -> str:
+    text = text if isinstance(text, str) else repr(text)
+    if len(text) <= limit:
+        return text
+    return text[: limit - 3] + "..."
+
+
+def _preview(text: str, limit: int = 240) -> str:
+    rendered = text if isinstance(text, str) else repr(text)
+    preview = " ".join(rendered.split())
+    return _clip(preview, limit)
+
+
+def build_repair_prompt(
+    original_user: str, bad_output: str, error: str, schema_hint: str
+) -> str:
+    return (
+        "The previous response could not be used.\n\n"
+        f"Original request:\n{_clip(original_user, 1500)}\n\n"
+        f"Your previous output:\n```\n{_clip(bad_output, 2000)}\n```\n\n"
+        f"Error: {error}\n\n"
+        f"Required output format:\n{schema_hint}\n\n"
+        "Return ONLY the corrected JSON object now. No markdown fences, no commentary."
+    )
+
+
+def complete_json(
+    backend: Backend,
+    *,
+    model: str,
+    system: str,
+    user: str,
+    purpose: str,
+    parser: Callable[[str], T],
+    schema_hint: str,
+    context: Optional[dict[str, Any]] = None,
+    image: Optional[ScreenFrame] = None,
+    max_tokens: int = 1024,
+    max_retries: int = 2,
+    on_event: Optional[EventSink] = None,
+    label: str = "model",
+) -> T:
+    """Call the backend and parse JSON, repairing malformed output on failure.
+
+    The first call uses the original system/user prompt and optional image.
+    Each failed parse triggers a text-only repair turn describing the error
+    and the previous output. After ``max_retries`` repair turns, a clean
+    :class:`ModelFormatError` is raised.
+    """
+
+    base_context = dict(context or {})
+    raw = backend.complete(
+        ChatRequest(
+            system=system,
+            user=user,
+            model=model,
+            purpose=purpose,
+            image=image,
+            context=dict(base_context),
+            max_tokens=max_tokens,
+        )
+    )
+
+    attempts = max(0, int(max_retries)) + 1
+    for attempt in range(attempts):
+        try:
+            return parser(raw)
+        except SchemaError as exc:
+            if attempt + 1 >= attempts:
+                raise ModelFormatError(
+                    f"{label} could not produce valid JSON after {attempts} attempt(s): {exc}",
+                    raw_output=raw if isinstance(raw, str) else repr(raw),
+                ) from exc
+            repair_number = attempt + 1
+            if on_event is not None:
+                on_event(
+                    "model_repair",
+                    {
+                        "label": label,
+                        "attempt": repair_number,
+                        "max_attempts": attempts,
+                        "error": str(exc),
+                        "raw_preview": _preview(raw),
+                    },
+                )
+            repair_prompt = build_repair_prompt(user, raw, str(exc), schema_hint)
+            raw = backend.complete(
+                ChatRequest(
+                    system=REPAIR_SYSTEM,
+                    user=repair_prompt,
+                    model=model,
+                    purpose="repair",
+                    image=None,
+                    context={
+                        "original_purpose": purpose,
+                        "original_context": dict(base_context),
+                        "repair_attempt": repair_number,
+                        "error": str(exc),
+                    },
+                    max_tokens=max_tokens,
+                )
+            )
+
+    # Unreachable: the loop returns or raises on its final iteration.
+    raise ModelFormatError(f"{label} could not produce valid JSON", raw_output="")

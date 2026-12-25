@@ -1,0 +1,14 @@
+{
+  "name": "Spreadsheet Cleanup",
+  "description": "Standardize a messy CSV export in a spreadsheet app and save a cleaned copy without touching the original.",
+  "goal": "Open ~/sayclick-demo/messy-sales.csv in the spreadsheet application on this computer. Clean the data without ever modifying the original file: trim leading and trailing spaces from every text cell, convert the Date column to ISO format (YYYY-MM-DD), convert Amount to plain numbers with two decimal places and no currency symbols, fill empty Region cells with Unknown, remove duplicate rows based on the Invoice ID column keeping the first occurrence, and remove completely blank rows. Use Save As to write the result to ~/sayclick-demo/sales-clean.csv. Then report the original row count, the cleaned row count, how many duplicates were removed, and how many cells changed in each column. Do not edit, save over, or delete any other file or sheet.",
+  "steps_hint": [
+    "Open the CSV in the spreadsheet app and record the starting row count and column headers.",
+    "Create a working copy with Save As immediately so the source file is never modified.",
+    "Clean each column in turn: trim text, normalize dates, fix amount formatting, and fill blank regions.",
+    "Remove duplicate rows by Invoice ID, keeping the first occurrence, delete blank rows, and record the new row count.",
+    "Save the copy as sales-clean.csv, reopen it once to confirm the changes persisted, and report the before and after counts."
+  ],
+  "safety_notes": "Only ever write to the new copy (sales-clean.csv); never overwrite, rename, or delete the source CSV and never press plain Save on the original. Run with --dry-run first to confirm the file paths and that only non-destructive edits plus a Save As are planned, and keep a backup of any real spreadsheet before cleaning it.",
+  "dry_run_first": true
+}

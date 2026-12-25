@@ -1,0 +1,37 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- Nothing yet. Add your entries here under `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, or `Security` before opening a pull request.
+
+## [0.1.0] - 2026-12-25
+
+First public release. Say it. It clicks.
+
+### Added
+
+- **Voice + screen agent loop**: describe a task by voice (or type it), let sayclick capture the screen, ask the configured model for the next step, and act on the desktop step by step until the goal is done.
+- **Bring your own model**: pluggable backends for OpenAI-compatible endpoints, Anthropic, local Ollama models, and a deterministic `mock` backend for offline development, tests, and demos.
+- **Dry-run mode**: validate a task end to end without moving the mouse or pressing keys. Dry-run still captures the screen (unless you use `--mock`), calls your model, and writes a JSONL trace, so every run can be reviewed before it touches the desktop.
+- **Action executor with guardrails**: normalized coordinates resolved to full-resolution screen pixels and bounds-checked, `max_steps` and per-milestone budgets, and a configurable `Esc` kill switch polled before every action and during waits. There is no interactive confirmation gate in 0.1.0; dry-run review, prompts, budgets, and the kill switch are the safeguards.
+- **Screen perception**: captures the primary display, downscales it to `max_width`, and sends it to vision-capable models so the agent can read on-screen text, buttons, and layout. Windows also has a pure-stdlib GDI capture fallback.
+- **CLI-first workflow**: a single `sayclick` command with `doctor`, `run`, `plan`, `replay`, and `voice` subcommands plus flags for `--mock`, `--backend`, `--dry-run` / `--live`, `--max-steps`, `--trace`, `--json`, and `--config`.
+- **Configuration via TOML and environment**: backend selection, model names, capture settings, and hotkeys come from `sayclick.toml` and `SAYCLICK_*` environment variables. API keys are read from environment variables only (sayclick does not parse `.env` files itself), so keys never live in the repository.
+- **Trace logging**: each run records the goal, the model's chosen actions, reasons, pixel targets, and their results for debugging and for attaching redacted dry-run traces to bug reports.
+- **Opt-in scenario recipes**: six ready-to-paste goals in `extras/recipes/` (browser research, form filling, spreadsheet cleanup, screenshot-to-notes, music DJ, desktop janitor), each with dry-run-first safety notes.
+- **Community docs**: `README.md` quickstart, engineering docs in `docs/`, `SECURITY.md` threat model and reporting flow, Contributor Covenant 2.1 `CODE_OF_CONDUCT.md`, issue forms, and a pull request template.
+
+### Security
+
+- Prompts treat on-screen content (web pages, emails, documents) as untrusted data rather than instructions, and discourage destructive or credential-related actions unless the goal explicitly requires them. 0.1.0 has no interactive confirmation gate: review a dry-run first and keep the kill switch (`Esc`) ready during live runs.
+- API keys are read only from the environment, sent only in request headers, never written to traces or logs, and never included in error output.
+
+[Unreleased]: https://github.com/sayclick/sayclick/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/sayclick/sayclick/releases/tag/v0.1.0

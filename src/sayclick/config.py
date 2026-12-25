@@ -1,0 +1,609 @@
+"""Configuration loading: defaults < sayclick.toml < environment variables."""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+import re
+from dataclasses import dataclass, field, replace
+from pathlib import Path
+from typing import Any, Mapping, Optional
+from urllib.parse import urlsplit
+
+from .errors import ConfigError
+from .hotkeys import normalize_kill_key
+
+SUPPORTED_BACKENDS: tuple[str, ...] = ("openai", "anthropic", "ollama", "mock")
+
+DEFAULT_BASE_URLS: dict[str, str] = {
+    "openai": "https://api.openai.com/v1",
+    "anthropic": "https://api.anthropic.com",
+    "ollama": "http://127.0.0.1:11434",
+    "mock": "",
+}
+
+DEFAULT_MODELS: dict[str, tuple[str, str]] = {
+    "openai": ("gpt-4.1-mini", "gpt-4.1-nano"),
+    "anthropic": ("claude-sonnet-4-5", "claude-haiku-4-5"),
+    "ollama": ("qwen2.5vl:7b", "qwen2.5vl:3b"),
+    "mock": ("mock-planner", "mock-fast"),
+}
+
+KEY_ENV_VARS: dict[str, tuple[str, ...]] = {
+    "openai": ("OPENAI_API_KEY", "SAYCLICK_API_KEY"),
+    "anthropic": ("ANTHROPIC_API_KEY", "SAYCLICK_API_KEY"),
+    "ollama": ("OLLAMA_API_KEY", "SAYCLICK_API_KEY"),
+    "mock": (),
+}
+
+SECTION_KEYS: dict[str, set[str]] = {
+    "model": {
+        "backend",
+        "planner",
+        "fast",
+        "base_url",
+        "openai_base_url",
+        "anthropic_base_url",
+        "ollama_base_url",
+    },
+    "hotkeys": {"kill_switch"},
+    "capture": {"fps", "max_width", "jpeg_quality"},
+    "agent": {
+        "max_steps",
+        "max_plan_steps",
+        "micro_steps_per_plan_step",
+        "dry_run",
+        "settle_ms",
+        "trace_dir",
+        "request_timeout_s",
+        "max_retries",
+    },
+}
+
+SECTION_ATTRS: dict[str, dict[str, str]] = {
+    "model": {
+        "backend": "backend",
+        "planner": "planner_model",
+        "fast": "fast_model",
+        "base_url": "base_url",
+        "openai_base_url": "openai_base_url",
+        "anthropic_base_url": "anthropic_base_url",
+        "ollama_base_url": "ollama_base_url",
+    },
+    "hotkeys": {"kill_switch": "kill_switch"},
+    "capture": {"fps": "fps", "max_width": "max_width", "jpeg_quality": "jpeg_quality"},
+    "agent": {
+        "max_steps": "max_steps",
+        "max_plan_steps": "max_plan_steps",
+        "micro_steps_per_plan_step": "micro_steps_per_plan_step",
+        "dry_run": "dry_run",
+        "settle_ms": "settle_ms",
+        "trace_dir": "trace_dir",
+        "request_timeout_s": "request_timeout_s",
+        "max_retries": "max_retries",
+    },
+}
+
+# Applied in order; later entries win when two env vars target the same field.
+ENV_OVERRIDES: tuple[tuple[str, str, str], ...] = (
+    ("SAYCLICK_BACKEND", "backend", "str"),
+    ("SAYCLICK_PLANNER_MODEL", "planner_model", "str"),
+    ("SAYCLICK_FAST_MODEL", "fast_model", "str"),
+    ("SAYCLICK_BASE_URL", "base_url", "str"),
+    ("SAYCLICK_API_BASE_URL", "base_url", "str"),
+    ("SAYCLICK_OPENAI_BASE_URL", "openai_base_url", "str"),
+    ("SAYCLICK_ANTHROPIC_BASE_URL", "anthropic_base_url", "str"),
+    ("SAYCLICK_OLLAMA_BASE_URL", "ollama_base_url", "str"),
+    ("SAYCLICK_FPS", "fps", "float"),
+    ("SAYCLICK_MAX_WIDTH", "max_width", "int"),
+    ("SAYCLICK_JPEG_QUALITY", "jpeg_quality", "int"),
+    ("SAYCLICK_KILL_SWITCH", "kill_switch", "str"),
+    ("SAYCLICK_MAX_STEPS", "max_steps", "int"),
+    ("SAYCLICK_MAX_PLAN_STEPS", "max_plan_steps", "int"),
+    ("SAYCLICK_MICRO_STEPS_PER_PLAN_STEP", "micro_steps_per_plan_step", "int"),
+    ("SAYCLICK_DRY_RUN", "dry_run", "bool"),
+    ("SAYCLICK_SETTLE_MS", "settle_ms", "int"),
+    ("SAYCLICK_TRACE_DIR", "trace_dir", "str"),
+    ("SAYCLICK_REQUEST_TIMEOUT_S", "request_timeout_s", "float"),
+    ("SAYCLICK_MAX_RETRIES", "max_retries", "int"),
+)
+
+
+@dataclass
+class Config:
+    """Runtime configuration for sayclick.
+
+    ``planner_model``, ``fast_model`` and ``base_url`` are optional explicit
+    overrides; when unset, backend-specific defaults are used.
+    """
+
+    backend: str = "mock"
+    planner_model: Optional[str] = None
+    fast_model: Optional[str] = None
+    base_url: Optional[str] = None
+    openai_base_url: str = DEFAULT_BASE_URLS["openai"]
+    anthropic_base_url: str = DEFAULT_BASE_URLS["anthropic"]
+    ollama_base_url: str = DEFAULT_BASE_URLS["ollama"]
+    api_key: Optional[str] = field(default=None, repr=False, compare=False)
+    api_key_source: Optional[str] = field(default=None, repr=False, compare=False)
+    fps: float = 2.0
+    max_width: int = 1280
+    jpeg_quality: int = 70
+    kill_switch: str = "esc"
+    max_steps: int = 12
+    max_plan_steps: int = 8
+    micro_steps_per_plan_step: int = 3
+    dry_run: bool = True
+    settle_ms: int = 250
+    trace_dir: str = "traces"
+    request_timeout_s: float = 30.0
+    max_retries: int = 2
+    config_path: Optional[str] = None
+
+    def base_url_for(self, backend: Optional[str] = None) -> str:
+        name = validate_backend(self.backend if backend is None else backend)
+        if self.base_url:
+            return self.base_url.strip().rstrip("/")
+        urls = {
+            "openai": self.openai_base_url,
+            "anthropic": self.anthropic_base_url,
+            "ollama": self.ollama_base_url,
+        }
+        return str(urls.get(name, "")).strip().rstrip("/")
+
+    def planner_model_for(self, backend: Optional[str] = None) -> str:
+        name = validate_backend(self.backend if backend is None else backend)
+        if self.planner_model:
+            return self.planner_model
+        return DEFAULT_MODELS[name][0]
+
+    def fast_model_for(self, backend: Optional[str] = None) -> str:
+        name = validate_backend(self.backend if backend is None else backend)
+        if self.fast_model:
+            return self.fast_model
+        return DEFAULT_MODELS[name][1]
+
+    def requires_api_key(self, backend: Optional[str] = None) -> bool:
+        name = validate_backend(self.backend if backend is None else backend)
+        if name == "openai":
+            # Local OpenAI-compatible servers (LM Studio, vLLM, ...) need no key.
+            return not is_loopback_url(self.base_url_for(name))
+        # The Anthropic adapter validates that a non-empty key is always present
+        # (use a placeholder value when pointing it at a proxy that ignores auth).
+        return name == "anthropic"
+
+    def with_backend(self, backend: str, env: Optional[Mapping[str, str]] = None) -> "Config":
+        """Return a copy configured for ``backend`` with credentials re-resolved."""
+
+        name = validate_backend(backend)
+        env_map: Mapping[str, str] = os.environ if env is None else env
+        key, source = resolve_api_key(name, env_map)
+        return replace(self, backend=name, api_key=key, api_key_source=source)
+
+
+def validate_backend(value: Any) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ConfigError(f"backend must be one of: {', '.join(SUPPORTED_BACKENDS)}")
+    name = value.strip().lower()
+    if name not in SUPPORTED_BACKENDS:
+        raise ConfigError(
+            f"unsupported backend {value!r}; choose one of: {', '.join(SUPPORTED_BACKENDS)}"
+        )
+    return name
+
+
+def is_loopback_url(url: str) -> bool:
+    try:
+        host = (urlsplit(url).hostname or "").lower()
+    except ValueError:
+        return False
+    return (
+        host in {"localhost", "127.0.0.1", "::1", "0.0.0.0"}
+        or host.startswith("127.")
+        or host.endswith(".localhost")
+    )
+
+
+def resolve_api_key(backend: str, env: Mapping[str, str]) -> tuple[Optional[str], Optional[str]]:
+    """Return ``(api_key, source_env_var)`` for the active backend."""
+
+    for var in KEY_ENV_VARS.get(backend, ()):
+        value = env.get(var)
+        if isinstance(value, str) and value.strip():
+            return value.strip(), var
+    return None, None
+
+
+def missing_key_hint(backend: str) -> str:
+    names = KEY_ENV_VARS.get(backend, ())
+    joined = " or ".join(names) if names else "the provider's API key environment variable"
+    return (
+        f"Missing API key for backend '{backend}'. Set {joined}, "
+        "or use --backend mock for a key-free dry-run demo."
+    )
+
+
+def _validate_url(value: Any, label: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ConfigError(f"{label} must be a non-empty http(s) URL")
+    url = value.strip()
+    try:
+        parts = urlsplit(url)
+    except ValueError as exc:
+        raise ConfigError(f"{label} is not a valid URL: {value!r}") from exc
+    if parts.scheme not in ("http", "https") or not parts.netloc:
+        raise ConfigError(f"{label} must be an http(s) URL, got {value!r}")
+    return url.rstrip("/")
+
+
+def _require_number(cfg: Config, attr: str, low: float, high: float) -> None:
+    value = getattr(cfg, attr)
+    label = attr.replace("_", " ")
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
+        raise ConfigError(f"{label} must be a finite number, got {value!r}")
+    number = float(value)
+    if not low <= number <= high:
+        raise ConfigError(f"{label} must be between {low:g} and {high:g}, got {value!r}")
+    setattr(cfg, attr, number)
+
+
+def _require_int(cfg: Config, attr: str, low: int, high: int) -> None:
+    value = getattr(cfg, attr)
+    label = attr.replace("_", " ")
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ConfigError(f"{label} must be an integer, got {value!r}")
+    if not low <= value <= high:
+        raise ConfigError(f"{label} must be between {low} and {high}, got {value!r}")
+
+
+def _require_bool(cfg: Config, attr: str) -> None:
+    value = getattr(cfg, attr)
+    if not isinstance(value, bool):
+        raise ConfigError(f"{attr} must be true or false, got {value!r}")
+
+
+def _validate_config(cfg: Config) -> None:
+    cfg.backend = validate_backend(cfg.backend)
+
+    for attr in ("planner_model", "fast_model", "base_url"):
+        value = getattr(cfg, attr)
+        if value is not None:
+            if not isinstance(value, str) or not value.strip():
+                raise ConfigError(f"{attr} must be a non-empty string when set")
+            setattr(cfg, attr, value.strip())
+
+    cfg.openai_base_url = _validate_url(cfg.openai_base_url, "openai_base_url")
+    cfg.anthropic_base_url = _validate_url(cfg.anthropic_base_url, "anthropic_base_url")
+    cfg.ollama_base_url = _validate_url(cfg.ollama_base_url, "ollama_base_url")
+    if cfg.base_url is not None:
+        cfg.base_url = _validate_url(cfg.base_url, "base_url")
+
+    try:
+        cfg.kill_switch = normalize_kill_key(cfg.kill_switch)
+    except ValueError as exc:
+        raise ConfigError(str(exc)) from exc
+
+    if not isinstance(cfg.trace_dir, str) or not cfg.trace_dir.strip():
+        raise ConfigError("trace_dir must be a non-empty path string")
+    cfg.trace_dir = cfg.trace_dir.strip()
+
+    _require_bool(cfg, "dry_run")
+    _require_number(cfg, "fps", 0.1, 30.0)
+    _require_int(cfg, "max_width", 160, 7680)
+    _require_int(cfg, "jpeg_quality", 1, 95)
+    _require_int(cfg, "max_steps", 1, 200)
+    _require_int(cfg, "max_plan_steps", 1, 30)
+    _require_int(cfg, "micro_steps_per_plan_step", 1, 10)
+    _require_int(cfg, "settle_ms", 0, 10000)
+    _require_int(cfg, "max_retries", 0, 5)
+    _require_number(cfg, "request_timeout_s", 1.0, 300.0)
+
+
+# ---------------------------------------------------------------------------
+# TOML loading (tomllib on 3.11+, tomli if installed, else bundled fallback)
+# ---------------------------------------------------------------------------
+
+
+def _strip_toml_comment(line: str) -> str:
+    in_single = False
+    in_double = False
+    escaped = False
+    for index, ch in enumerate(line):
+        if in_double:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_double = False
+        elif in_single:
+            if ch == "'":
+                in_single = False
+        else:
+            if ch == '"':
+                in_double = True
+            elif ch == "'":
+                in_single = True
+            elif ch == "#":
+                return line[:index]
+    return line
+
+
+def _split_inline_items(inner: str, source: str, lineno: int) -> list[str]:
+    items: list[str] = []
+    current: list[str] = []
+    in_single = False
+    in_double = False
+    escaped = False
+    depth = 0
+    for ch in inner:
+        if in_double:
+            current.append(ch)
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_double = False
+            continue
+        if in_single:
+            current.append(ch)
+            if ch == "'":
+                in_single = False
+            continue
+        if ch == '"':
+            in_double = True
+            current.append(ch)
+        elif ch == "'":
+            in_single = True
+            current.append(ch)
+        elif ch == "[":
+            depth += 1
+            current.append(ch)
+        elif ch == "]":
+            depth -= 1
+            if depth < 0:
+                raise ConfigError(f"{source}:{lineno}: unexpected ']' in array")
+            current.append(ch)
+        elif ch == "," and depth == 0:
+            items.append("".join(current).strip())
+            current = []
+        else:
+            current.append(ch)
+    if in_single or in_double:
+        raise ConfigError(f"{source}:{lineno}: unterminated string in array")
+    tail = "".join(current).strip()
+    if tail:
+        items.append(tail)
+    return items
+
+
+_INT_RE = re.compile(r"^[+-]?[0-9][0-9_]*$")
+_FLOAT_RE = re.compile(r"^[+-]?[0-9][0-9_]*(?:\.[0-9][0-9_]*)?(?:[eE][+-]?[0-9][0-9_]*)?$")
+
+
+def _parse_toml_scalar(raw: str, source: str, lineno: int) -> Any:
+    value = raw.strip()
+    if not value:
+        raise ConfigError(f"{source}:{lineno}: missing value")
+    if value.startswith('"'):
+        try:
+            parsed = json.loads(value)
+        except json.JSONDecodeError as exc:
+            raise ConfigError(f"{source}:{lineno}: invalid string ({exc.msg})") from exc
+        if not isinstance(parsed, str):
+            raise ConfigError(f"{source}:{lineno}: invalid string value")
+        return parsed
+    if value.startswith("'"):
+        if len(value) < 2 or not value.endswith("'") or "'" in value[1:-1]:
+            raise ConfigError(f"{source}:{lineno}: invalid literal string")
+        return value[1:-1]
+    if value.startswith("["):
+        if not value.endswith("]"):
+            raise ConfigError(f"{source}:{lineno}: unterminated array")
+        inner = value[1:-1].strip()
+        if not inner:
+            return []
+        return [
+            _parse_toml_scalar(item, source, lineno)
+            for item in _split_inline_items(inner, source, lineno)
+        ]
+    if value in ("true", "false"):
+        return value == "true"
+    if _INT_RE.match(value):
+        if "__" in value or value.endswith("_"):
+            raise ConfigError(f"{source}:{lineno}: invalid integer literal {value!r}")
+        return int(value.replace("_", ""))
+    if _FLOAT_RE.match(value) and any(ch in value for ch in ".eE"):
+        if "__" in value:
+            raise ConfigError(f"{source}:{lineno}: invalid float literal {value!r}")
+        try:
+            number = float(value.replace("_", ""))
+        except ValueError as exc:
+            raise ConfigError(f"{source}:{lineno}: invalid float literal {value!r}") from exc
+        if not math.isfinite(number):
+            raise ConfigError(f"{source}:{lineno}: float must be finite")
+        return number
+    raise ConfigError(f"{source}:{lineno}: unsupported TOML value {value!r}")
+
+
+def fallback_parse_toml(text: str, source: str = "<config>") -> dict[str, Any]:
+    """Small TOML subset parser used only when tomllib/tomli are unavailable.
+
+    Supports ``[section]`` tables, bare keys, basic/literal strings, booleans,
+    integers, floats, and arrays of those scalar values -- everything
+    sayclick's config schema uses.
+    """
+
+    data: dict[str, Any] = {}
+    seen_tables: set[str] = set()
+    current: dict[str, Any] = data
+    current_name: Optional[str] = None
+
+    for lineno, raw_line in enumerate(text.splitlines(), 1):
+        if lineno == 1 and raw_line.startswith("\ufeff"):
+            raw_line = raw_line[1:]
+        line = _strip_toml_comment(raw_line).strip()
+        if not line:
+            continue
+        if line.startswith("["):
+            if not line.endswith("]") or line.startswith("[["):
+                raise ConfigError(f"{source}:{lineno}: invalid table header")
+            name = line[1:-1].strip()
+            if not re.fullmatch(r"[A-Za-z0-9_-]+", name):
+                raise ConfigError(f"{source}:{lineno}: invalid table name {name!r}")
+            if name in seen_tables:
+                raise ConfigError(f"{source}:{lineno}: duplicate table [{name}]")
+            seen_tables.add(name)
+            current_name = name
+            table: dict[str, Any] = {}
+            data[name] = table
+            current = table
+            continue
+        if "=" not in line:
+            raise ConfigError(f"{source}:{lineno}: expected 'key = value'")
+        raw_key, raw_value = line.split("=", 1)
+        key = raw_key.strip()
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", key):
+            raise ConfigError(f"{source}:{lineno}: invalid key {key!r}")
+        if key in current:
+            location = f"[{current_name}]." if current_name else ""
+            raise ConfigError(f"{source}:{lineno}: duplicate key {location}{key}")
+        current[key] = _parse_toml_scalar(raw_value, source, lineno)
+
+    return data
+
+
+def parse_toml_text(
+    text: str, source: str = "<config>", *, force_fallback: bool = False
+) -> dict[str, Any]:
+    """Parse TOML using the best available parser."""
+
+    if not force_fallback:
+        try:
+            import tomllib  # type: ignore[import-not-found]
+        except ImportError:
+            try:
+                import tomli as tomllib  # type: ignore[no-redef]
+            except ImportError:
+                tomllib = None  # type: ignore[assignment]
+        if tomllib is not None:
+            try:
+                return tomllib.loads(text)
+            except Exception as exc:  # TOMLDecodeError subclasses ValueError
+                raise ConfigError(f"Invalid TOML in {source}: {exc}") from exc
+    return fallback_parse_toml(text, source)
+
+
+def _apply_toml(cfg: Config, data: Mapping[str, Any], source: str) -> None:
+    allowed_sections = ", ".join(f"[{name}]" for name in SECTION_KEYS)
+    for key, value in data.items():
+        if not isinstance(value, Mapping):
+            raise ConfigError(
+                f"Unknown top-level key {key!r} in {source}; "
+                f"settings must live under one of: {allowed_sections}"
+            )
+        if key not in SECTION_KEYS:
+            raise ConfigError(
+                f"Unknown config section [{key}] in {source}; allowed sections: {allowed_sections}"
+            )
+        for subkey, subvalue in value.items():
+            if subkey not in SECTION_KEYS[key]:
+                allowed_keys = ", ".join(sorted(SECTION_KEYS[key]))
+                raise ConfigError(
+                    f"Unknown config key [{key}].{subkey} in {source}; allowed keys: {allowed_keys}"
+                )
+            attr = SECTION_ATTRS[key][subkey]
+            setattr(cfg, attr, subvalue)
+
+
+def _parse_env_bool(name: str, raw: str) -> bool:
+    value = raw.strip().lower()
+    if value in ("1", "true", "yes", "on"):
+        return True
+    if value in ("0", "false", "no", "off"):
+        return False
+    raise ConfigError(f"Environment variable {name} must be a boolean (true/false), got {raw!r}")
+
+
+def _apply_env(cfg: Config, env: Mapping[str, str]) -> None:
+    for var, attr, kind in ENV_OVERRIDES:
+        if var not in env:
+            continue
+        raw = env[var]
+        if not isinstance(raw, str):
+            raise ConfigError(f"Environment variable {var} must be a string")
+        if kind == "str":
+            value: Any = raw.strip()
+        elif kind == "bool":
+            value = _parse_env_bool(var, raw)
+        elif kind == "int":
+            text = raw.strip()
+            try:
+                if not re.fullmatch(r"[+-]?[0-9][0-9_]*", text):
+                    raise ValueError
+                value = int(text.replace("_", ""))
+            except ValueError as exc:
+                raise ConfigError(f"Environment variable {var} must be an integer, got {raw!r}") from exc
+        elif kind == "float":
+            text = raw.strip()
+            try:
+                value = float(text)
+            except ValueError as exc:
+                raise ConfigError(f"Environment variable {var} must be a number, got {raw!r}") from exc
+            if not math.isfinite(value):
+                raise ConfigError(f"Environment variable {var} must be finite, got {raw!r}")
+        else:  # pragma: no cover - internal guard
+            raise ConfigError(f"Unknown env override kind {kind!r}")
+        setattr(cfg, attr, value)
+
+
+def find_config_path(
+    explicit: Optional[str] = None,
+    env: Optional[Mapping[str, str]] = None,
+    cwd: Optional[str] = None,
+) -> Optional[Path]:
+    env_map: Mapping[str, str] = os.environ if env is None else env
+    if explicit is not None and str(explicit).strip():
+        candidate = Path(str(explicit)).expanduser()
+        if not candidate.is_file():
+            raise ConfigError(f"Config file not found: {candidate}")
+        return candidate
+    env_path = env_map.get("SAYCLICK_CONFIG")
+    if isinstance(env_path, str) and env_path.strip():
+        candidate = Path(env_path.strip()).expanduser()
+        if not candidate.is_file():
+            raise ConfigError(f"Config file from SAYCLICK_CONFIG not found: {candidate}")
+        return candidate
+    base = Path(cwd) if cwd is not None else Path.cwd()
+    candidate = base / "sayclick.toml"
+    if candidate.is_file():
+        return candidate
+    return None
+
+
+def load_config(
+    path: Optional[str] = None,
+    env: Optional[Mapping[str, str]] = None,
+    cwd: Optional[str] = None,
+) -> Config:
+    """Load configuration with precedence: defaults < TOML < env."""
+
+    env_map: Mapping[str, str] = dict(os.environ) if env is None else env
+    cfg = Config()
+
+    config_path = find_config_path(path, env_map, cwd)
+    if config_path is not None:
+        try:
+            text = config_path.read_text(encoding="utf-8-sig")
+        except OSError as exc:
+            raise ConfigError(f"Could not read config file {config_path}: {exc}") from exc
+        data = parse_toml_text(text, str(config_path))
+        _apply_toml(cfg, data, str(config_path))
+        cfg.config_path = str(config_path)
+
+    _apply_env(cfg, env_map)
+    _validate_config(cfg)
+    cfg.api_key, cfg.api_key_source = resolve_api_key(cfg.backend, env_map)
+    return cfg

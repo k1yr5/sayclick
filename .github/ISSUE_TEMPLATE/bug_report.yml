@@ -1,0 +1,165 @@
+name: Bug report
+description: Report a crash, a wrong click, a bad plan, a broken backend, or anything else that misbehaves in sayclick.
+title: "[Bug]: "
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping make sayclick better. A few things before you start:
+
+        - Search the existing issues first so we can keep duplicates out of the tracker.
+        - **Never paste API keys, tokens, passwords, or private screen content.** Redact logs, traces, and screenshots before attaching them.
+        - Found a security problem (prompt-injected screen content, key leakage, an action executor escape)? Do **not** open a public issue. Follow the reporting steps in `SECURITY.md` in the repository root instead.
+
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Preflight checklist
+      options:
+        - label: I searched existing issues and this has not been reported yet.
+          required: true
+        - label: I reproduced this on the latest version of sayclick (or on the current `main` branch).
+          required: true
+        - label: I removed API keys, tokens, and sensitive screen content from everything I am about to paste or attach.
+          required: true
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe what sayclick actually did and what you expected it to do instead. Include the exact error message or traceback if there was one.
+      placeholder: "sayclick clicked the wrong button, then stopped with: ..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The exact voice command or CLI invocation, which apps and windows were open, and what happened right before the failure. If the bug is intermittent, tell us how often it happens.
+      value: |
+        1. Run: `sayclick run "..." --dry-run` (or the exact command you used)
+        2. ...
+        3. ...
+        2. ...
+        3. ...
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What should have happened?
+      placeholder: "sayclick should have opened the Downloads folder and stopped."
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows 11
+        - Windows 10
+        - macOS (add version under Environment)
+        - Linux with X11 (Ubuntu, Debian, Fedora, ...)
+        - Linux with Wayland
+        - Other (describe under Environment)
+    validations:
+      required: true
+
+  - type: input
+    id: os-version
+    attributes:
+      label: OS version, desktop environment, and display setup
+      description: Output of `winver`, `sw_vers`, or `uname -a`, plus your desktop environment (Explorer, Finder, GNOME 46, KDE Plasma 6, ...) and monitor layout if relevant.
+      placeholder: "e.g. Windows 11 23H2 build 22631, single 1920x1080 display at 100% scaling"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: backend
+    attributes:
+      label: Model backend
+      options:
+        - OpenAI-compatible
+        - Anthropic
+        - Ollama
+        - Mock
+        - Other (describe under Environment)
+    validations:
+      required: true
+
+  - type: input
+    id: model
+    attributes:
+      label: Model
+      description: The model ID as configured in sayclick (or the Ollama tag). Write `mock` if you used the mock backend.
+      placeholder: "e.g. gpt-4o-mini, claude-sonnet-4-5, llama3.2-vision:11b, mock"
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: sayclick version
+      description: Output of `sayclick --version` or `pip show sayclick`. If you run from a git checkout, give the commit hash.
+      placeholder: "0.1.0"
+    validations:
+      required: true
+
+  - type: input
+    id: python
+    attributes:
+      label: Python version
+      placeholder: "e.g. 3.11.9"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: run-mode
+    attributes:
+      label: Run mode
+      description: Were you running dry (plan only, nothing touched) or live (mouse and keyboard actually controlled)?
+      options:
+        - Dry run (--dry-run, no real actions executed)
+        - Live run (actions executed on my desktop)
+        - Mock backend / offline test
+        - Not sure
+    validations:
+      required: true
+
+  - type: textarea
+    id: dry-run-trace
+    attributes:
+      label: Dry-run trace or log output
+      description: |
+        Paste the trace from a `--dry-run` reproduction of the bug, or drag the log/trace file into this box after creating the issue. If the bug only happens in a live run, say so and attach the closest dry-run trace instead.
+
+        For example: `sayclick run "<goal>" --dry-run > sayclick-dry-run.txt 2>&1`
+
+        Redact secrets, tokens, and anything private that was on screen.
+      placeholder: "Paste the dry-run trace here."
+      render: text
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Anything else?
+      description: Relevant config (with secrets removed), non-default flags or environment variables (names only), installed extras, or a screenshot of the failure. Do not include your `.env` file.
+      render: text
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: conduct
+    attributes:
+      label: Code of Conduct
+      options:
+        - label: I agree to follow this project's Code of Conduct.
+          required: true

@@ -1,0 +1,14 @@
+{
+  "name": "Desktop Janitor",
+  "description": "Tidy loose files on the Desktop into category folders using moves only, with a report of every change.",
+  "goal": "Tidy up the loose files sitting directly on my Desktop, without deleting anything. Create four folders on the Desktop named Documents, Images, Archives, and To Review. Move loose files into them by type: documents (.pdf, .docx, .doc, .txt, .md, .rtf, .xlsx, .csv, .pptx) go to Documents; images (.png, .jpg, .jpeg, .gif, .webp, .svg, .bmp) go to Images; archives (.zip, .7z, .rar, .tar, .gz) go to Archives; every other loose file goes to To Review. Leave shortcuts, folders, hidden system files, and anything currently open in an application exactly where it is, and skip any file whose name already exists in the destination folder. When finished, open a text editor and save a report to ~/Desktop/desktop-tidy-report.md that lists every moved file with its old and new path, plus every skipped file and the reason. Do not touch anything outside the Desktop folder.",
+  "steps_hint": [
+    "List every item directly on the Desktop and classify it as document, image, archive, shortcut or folder, or other.",
+    "Create the four destination folders only if they do not already exist.",
+    "Move one category at a time, skipping shortcuts, folders, hidden files, open files, and name collisions.",
+    "Record each moved and skipped file with its old path, new path, and reason as you go.",
+    "Write desktop-tidy-report.md to the Desktop, re-list the Desktop, and compare the result against the report."
+  ],
+  "safety_notes": "Moves only: never delete, rename, or overwrite a file, and never touch anything outside the Desktop folder. The dry-run plan should list the exact source and destination for every file, so review it before letting the agent move anything, and back up important Desktop files first. This recipe is not a substitute for a real backup.",
+  "dry_run_first": true
+}

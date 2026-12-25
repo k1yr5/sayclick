@@ -1,0 +1,14 @@
+{
+  "name": "Music DJ Set",
+  "description": "Create a themed playlist in a desktop music app and start playback at a sensible volume without buying or deleting anything.",
+  "goal": "Open the music app installed on this computer and build a new playlist called Focus Flow with 12 instrumental tracks that suit deep work: steady tempo between 80 and 120 BPM, no vocals, and no explicit content. Add the tracks to the new playlist only, then set the volume to about 30 percent, turn on shuffle, and start playback from the first track. Do not delete, rename, or reorder any existing playlists, do not remove songs from the library, do not sign in to any account, and do not buy, rent, or start any trial or subscription. If the app asks for a login, payment, library scan, or permission I have not granted, stop and tell me. Once playback has started, summarize the playlist with track names, artists, track count, and total duration, and save that summary to ~/Documents/sayclick-notes/focus-flow-playlist.md.",
+  "steps_hint": [
+    "Open the music app and inspect the library, search, and playlist controls before changing anything.",
+    "Find instrumental, clean tracks in the 80 to 120 BPM range using app metadata, filters, or search.",
+    "Create a new playlist named Focus Flow and add only the 12 selected tracks to it.",
+    "Set the volume to about 30 percent, start playback from track one, and enable shuffle.",
+    "Confirm the playlist contents and that music is playing, then report the track names, artists, count, and total duration and save the summary file."
+  ],
+  "safety_notes": "No purchases, subscriptions, free trials, or account sign-ins, and no deleting or editing existing playlists or library items. Keep the volume moderate before pressing play. Run with --dry-run first to verify the app, the playlist name, and that no payment, login, or delete controls appear in the plan; the agent should stop if the app shows an upsell, login, or payment prompt instead of acting on it. This recipe creates a playlist and changes app state: review the dry-run carefully and use a test/disposable music account if possible.",
+  "dry_run_first": true
+}

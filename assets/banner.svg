@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-labelledby="bannerTitle bannerDesc">
+  <title id="bannerTitle">sayclick — Say it. It clicks.</title>
+  <desc id="bannerDesc">Dark banner with the sayclick logo, the tagline Say it. It clicks., and a sample session card showing a spoken request turned into two clicks and a typed filename.</desc>
+  <defs>
+    <linearGradient id="bnBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#05080F"/>
+      <stop offset="0.55" stop-color="#0A1222"/>
+      <stop offset="1" stop-color="#070C18"/>
+    </linearGradient>
+    <linearGradient id="bnEdge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3EE6FF"/>
+      <stop offset="1" stop-color="#7A5CFF"/>
+    </linearGradient>
+    <linearGradient id="bnArrow" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#A6F4FF"/>
+    </linearGradient>
+    <linearGradient id="bnAccent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#3EE6FF"/>
+      <stop offset="1" stop-color="#7A5CFF"/>
+    </linearGradient>
+    <radialGradient id="bnGlowA" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#3EE6FF" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#3EE6FF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="bnGlowB" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#7A5CFF" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#7A5CFF" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="bnGrid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0 H0 V32" fill="none" stroke="#1C2C49" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="bnFade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#070B14" stop-opacity="0.9"/>
+      <stop offset="0.55" stop-color="#070B14" stop-opacity="0.25"/>
+      <stop offset="1" stop-color="#070B14" stop-opacity="0.85"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1280" height="320" fill="url(#bnBg)"/>
+  <rect width="1280" height="320" fill="url(#bnGrid)" opacity="0.35"/>
+  <rect width="1280" height="320" fill="url(#bnFade)"/>
+  <circle cx="180" cy="150" r="270" fill="url(#bnGlowA)"/>
+  <circle cx="1130" cy="40" r="240" fill="url(#bnGlowB)"/>
+
+  <!-- top hairline -->
+  <rect x="0" y="0" width="1280" height="3" fill="url(#bnAccent)"/>
+
+  <!-- mark -->
+  <g transform="translate(64 80) scale(1.25)">
+    <rect x="0" y="0" width="128" height="128" rx="30" fill="#0C1426"/>
+    <rect x="1.25" y="1.25" width="125.5" height="125.5" rx="28.75" fill="none" stroke="url(#bnEdge)" stroke-width="2.5"/>
+    <rect x="30" y="50" width="8" height="28" rx="4" fill="#3EE6FF"/>
+    <rect x="46" y="38" width="8" height="52" rx="4" fill="#3EE6FF"/>
+    <rect x="62" y="46" width="8" height="36" rx="4" fill="#8EECFF"/>
+    <g fill="none" stroke="#3EE6FF" stroke-width="5" stroke-linecap="round">
+      <path d="M82.8 35.2 A20 20 0 0 1 96 54"/>
+      <path d="M86.9 23.9 A32 32 0 0 1 108 54" opacity="0.65"/>
+    </g>
+    <path d="M74 52 L74 107.4 L86.2 95.9 L94.9 114.1 L102.3 110.6 L93.7 92.6 L110.5 92.6 Z" fill="url(#bnArrow)" stroke="#0C1426" stroke-width="2" stroke-linejoin="round"/>
+  </g>
+
+  <!-- wordmark and copy -->
+  <text x="262" y="162" font-family="'Segoe UI', 'SF Pro Display', 'Helvetica Neue', Inter, Arial, sans-serif" font-size="98" font-weight="800" letter-spacing="-3"><tspan fill="#F2F7FF">say</tspan><tspan fill="#3EE6FF">click</tspan></text>
+  <text x="268" y="212" font-family="'Segoe UI', 'SF Pro Display', 'Helvetica Neue', Inter, Arial, sans-serif" font-size="29" font-weight="700" letter-spacing="0.4"><tspan fill="#EAF3FF">Say it. </tspan><tspan fill="#3EE6FF">It clicks.</tspan></text>
+  <text x="268" y="250" font-family="'Segoe UI', 'SF Pro Display', 'Helvetica Neue', Inter, Arial, sans-serif" font-size="17" font-weight="500" fill="#8EA3C0">Voice + screen computer-use agent · any model · local or cloud</text>
+  <text x="268" y="280" font-family="'Cascadia Code', 'JetBrains Mono', Consolas, 'SF Mono', Menlo, monospace" font-size="13" fill="#5F7696">$ pip install sayclick   # then: sayclick "open the invoice folder"</text>
+
+  <!-- sample session card -->
+  <g>
+    <rect x="846" y="56" width="378" height="208" rx="18" fill="#0B1324" stroke="#243553" stroke-width="1.5"/>
+    <rect x="866" y="56" width="338" height="2" fill="url(#bnAccent)" opacity="0.7"/>
+    <circle cx="870" cy="82" r="4" fill="#3EE6FF"/>
+    <circle cx="884" cy="82" r="4" fill="#7A5CFF"/>
+    <circle cx="898" cy="82" r="4" fill="#2A3A57"/>
+    <text x="972" y="86" font-family="'Cascadia Code', 'JetBrains Mono', Consolas, 'SF Mono', Menlo, monospace" font-size="12" fill="#7F93B0">sayclick session · live</text>
+    <line x1="862" y1="100" x2="1208" y2="100" stroke="#1B2942" stroke-width="1"/>
+
+    <text x="866" y="128" font-family="'Cascadia Code', 'JetBrains Mono', Consolas, 'SF Mono', Menlo, monospace" font-size="14.5"><tspan fill="#3EE6FF">you › </tspan><tspan fill="#EAF2FF">open the invoice folder</tspan></text>
+    <text x="866" y="152" font-family="'Cascadia Code', 'JetBrains Mono', Consolas, 'SF Mono', Menlo, monospace" font-size="13.5" fill="#8EA3C0">  → click(412, 88) · key(enter)</text>
+
+    <text x="866" y="184" font-family="'Cascadia Code', 'JetBrains Mono', Consolas, 'SF Mono', Menlo, monospace" font-size="14.5"><tspan fill="#3EE6FF">you › </tspan><tspan fill="#EAF2FF">rename newest PDF to paid</tspan></text>
+    <text x="866" y="208" font-family="'Cascadia Code', 'JetBrains Mono', Consolas, 'SF Mono', Menlo, monospace" font-size="13.5" fill="#8EA3C0">  → type("2026-11-paid") · enter</text>
+
+    <g fill="#3EE6FF">
+      <rect x="866" y="232" width="3" height="8" rx="1.5" opacity="0.55"/>
+      <rect x="872" y="228" width="3" height="16" rx="1.5" opacity="0.8"/>
+      <rect x="878" y="224" width="3" height="24" rx="1.5"/>
+      <rect x="884" y="230" width="3" height="12" rx="1.5" opacity="0.75"/>
+      <rect x="890" y="233" width="3" height="6" rx="1.5" opacity="0.5"/>
+    </g>
+    <text x="906" y="242" font-family="'Cascadia Code', 'JetBrains Mono', Consolas, 'SF Mono', Menlo, monospace" font-size="12" fill="#6F86A6">2 actions · 1.8 s · local qwen2.5-vl</text>
+  </g>
+</svg>

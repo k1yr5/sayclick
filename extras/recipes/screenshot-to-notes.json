@@ -1,0 +1,14 @@
+{
+  "name": "Screenshot to Notes",
+  "description": "Capture the presentation or slide currently visible, transcribe its content, and turn it into structured Markdown notes.",
+  "goal": "Look at the presentation slide currently visible on my screen (it should be open in slideshow or presenter view). Capture the screen once, read all visible headings, body text, diagram labels, and chart values, and turn them into clear Markdown study notes saved to ~/Documents/sayclick-notes/slide-notes.md. Use one heading per slide or topic, bullet points for key facts, a Diagrams section that describes any chart or diagram in plain words, and a final Action Items and Open Questions section. If several windows are visible, use only the slide window and ignore notifications, chat windows, email, and anything else on screen. Do not click inside the presentation, change slides, or open other files. If part of the slide is unreadable, tell me instead of guessing.",
+  "steps_hint": [
+    "Identify which window or monitor holds the slide and ignore notifications and other visible windows.",
+    "Capture the screen once and transcribe headings, body text, chart labels, and diagram structure.",
+    "Open a text editor and write the notes with one heading per slide or topic plus the required sections.",
+    "Save to ~/Documents/sayclick-notes/slide-notes.md and read the file back to check for gaps or garbled text.",
+    "Re-capture the screen only if a section is unreadable, and otherwise ask me rather than inventing missing content."
+  ],
+  "safety_notes": "A screen capture can include notifications, email, or other private windows, so close anything sensitive first. Cloud backends receive the screenshot, while a local Ollama backend keeps it on-device. The agent must not click inside the presentation, advance slides, or transcribe unrelated windows. Run with --dry-run first to confirm only a screen capture and a single Markdown write are planned.",
+  "dry_run_first": true
+}

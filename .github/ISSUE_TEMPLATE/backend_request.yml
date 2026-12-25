@@ -1,0 +1,156 @@
+name: Backend request
+description: Ask for support for a new model provider, local runtime, or OpenAI/Anthropic-compatible gateway in sayclick.
+title: "[Backend]: "
+labels: ["backend", "enhancement", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        sayclick is built to work with any model that can accept a screenshot plus text and reply with actions. Use this form to request a new backend or to tell us a provider should work better than it does today.
+
+        A backend is much easier to add when it speaks an existing protocol. If the provider exposes an OpenAI-compatible chat completions endpoint or the Anthropic Messages API, mention that below and check whether pointing sayclick at it already works.
+
+        **Do not paste API keys, org IDs, or account credentials anywhere in this form.**
+
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Preflight checklist
+      options:
+        - label: I searched existing issues and this backend has not been requested yet.
+          required: true
+        - label: I checked the provider's documentation and confirmed it accepts image input (the agent needs to see the screen).
+          required: true
+        - label: I have not included any API keys, tokens, or account credentials in this request.
+          required: true
+
+  - type: input
+    id: provider-name
+    attributes:
+      label: Provider / backend name
+      placeholder: "e.g. Mistral, Gemini API, Groq, LM Studio, vLLM, Together AI"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: provider-kind
+    attributes:
+      label: What kind of backend is it?
+      options:
+        - Cloud API
+        - Local runtime (runs on my machine)
+        - Self-hosted server (vLLM, llama.cpp server, LM Studio, ...)
+        - Gateway or router that proxies many models
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: protocol
+    attributes:
+      label: API protocol
+      description: Which wire protocol does the provider use? This decides how much new code is needed.
+      options:
+        - OpenAI-compatible chat completions (works with base URL + key + model)
+        - Anthropic Messages API
+        - Ollama native API
+        - Provider-specific HTTP API
+        - Local SDK / Python package only
+        - Not sure
+    validations:
+      required: true
+
+  - type: input
+    id: docs-url
+    attributes:
+      label: Documentation URL
+      description: Link to the provider's API reference, especially the chat/vision and authentication pages.
+      placeholder: "https://..."
+    validations:
+      required: true
+
+  - type: input
+    id: auth
+    attributes:
+      label: Authentication method
+      description: How does sayclick authenticate? Name the environment variable(s) the provider expects, never the value. Write `none` for local runtimes.
+      placeholder: "e.g. MISTRAL_API_KEY header, OLLAMA host URL, none"
+    validations:
+      required: true
+
+  - type: textarea
+    id: models
+    attributes:
+      label: Models to support
+      description: List the model IDs with image input, and mark which ones also support tool/function calling if you know.
+      placeholder: |
+        - model-id-one (vision, tool calling)
+        - model-id-two (vision only)
+      render: text
+    validations:
+      required: true
+
+  - type: dropdown
+    id: vision
+    attributes:
+      label: Does the provider accept images (screenshots) as input?
+      options:
+        - "Yes, native image content blocks"
+        - "Yes, base64 data URLs in the message"
+        - "Only through a separate file upload endpoint"
+        - "No, text only"
+        - Not sure
+    validations:
+      required: true
+
+  - type: dropdown
+    id: tool-calling
+    attributes:
+      label: Does the provider support tool / function calling?
+      description: sayclick can work without native tool calling by parsing structured text, but knowing this helps us pick the best integration path.
+      options:
+        - "Yes, OpenAI-style tools"
+        - "Yes, a different tool-calling format"
+        - "No"
+        - Not sure
+    validations:
+      required: true
+
+  - type: textarea
+    id: why
+    attributes:
+      label: Why do you want this backend?
+      description: What does it unlock for you (cost, privacy, on-device, speed, model quality)? Local runtimes and privacy-friendly options are especially useful to mention.
+      placeholder: "I want to run fully offline on ..., or ..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: sample
+    attributes:
+      label: Sample request and response (redacted)
+      description: Optional. Paste a minimal example request and response showing how an image and a text prompt are sent, with secrets and account details removed.
+      render: json
+    validations:
+      required: false
+
+  - type: input
+    id: hardware-or-pricing
+    attributes:
+      label: Hardware requirements or pricing notes
+      description: Optional. For local runtimes, the VRAM/RAM and OS you tested on. For cloud APIs, whether a free tier exists and rough cost per run.
+      placeholder: "e.g. 12 GB VRAM on Windows 11 and macOS 15; or free tier with rate limits"
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: help
+    attributes:
+      label: How can you help?
+      options:
+        - label: I can test this backend against a real key or local runtime and report traces.
+          required: false
+        - label: I can help implement or maintain the backend adapter.
+          required: false
+        - label: I agree to follow this project's Code of Conduct.
+          required: true
