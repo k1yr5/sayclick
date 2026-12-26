@@ -550,8 +550,8 @@ implemented and tested.
 
 From the same open-source build crew:
 
-- **[fleetdeck](../fleetdeck)** — sibling project in the fleet.
-- **[pocketagent](../pocketagent)** — sibling project in the fleet.
+- **[fleetdeck](../../fleetdeck)** — sibling project in the fleet.
+- **[pocketagent](../../pocketagent)** — sibling project in the fleet.
 
 Swap the relative links for absolute URLs if you mirror these repositories outside the
 same organization.
