@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Trace replay now splits trace files on real line breaks only. `str.splitlines()` also
+  breaks on U+2028, U+2029 and U+0085, which `TraceWriter` writes raw inside JSON strings
+  (`ensure_ascii=False`), so a recorded `type` action or goal containing one of those
+  characters made `load_trace` and `replay_trace` fail with `invalid JSON: Unterminated
+  string`.
 - The changelog no longer links `[Unreleased]` and `[0.1.0]` to the nonexistent `sayclick/sayclick` org, or to a `v0.1.0` tag that was never created; those links 404ed. The demo script end card now shows `github.com/k1yr5/sayclick`.
 - The bundled fallback TOML parser now decodes basic strings with TOML's escape rules instead of `json.loads`: `\UXXXXXXXX` escapes and raw tabs are accepted, while JSON-only `\/` and surrogate escapes such as `\uD800` are rejected like `tomllib` does. Previously valid strings failed on Python 3.10 without `tomli`, and invalid ones slipped through.
 - README links to the sibling projects `fleetdeck` and `pocketagent` are now absolute URLs. GitHub had been clamping `../../<repo>` to `/k1yr5/sayclick/<repo>`, which 404ed.
