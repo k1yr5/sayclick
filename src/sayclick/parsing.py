@@ -18,33 +18,22 @@ def _reject_json_constant(value: str) -> Any:
     raise ValueError(f"non-standard JSON constant {value!r} is not allowed")
 
 
-def _unwrap_code_fence(text: str) -> str:
+def _fenced_inner(text: str) -> Optional[str]:
+    """Return the text between an outer ``` fence pair, or None if unfenced."""
     stripped = text.strip()
     if not stripped.startswith("```"):
-        return stripped
+        return None
     first_newline = stripped.find("\n")
     if first_newline == -1:
-        return stripped
+        return None
     closing = stripped.rfind("```")
     if closing <= first_newline:
-        return stripped
+        return None
     inner = stripped[first_newline + 1 : closing].strip()
-    return inner or stripped
+    return inner or None
 
 
-def extract_json_object(text: str) -> dict[str, Any]:
-    """Extract the first valid JSON object from raw model text.
-
-    Handles plain JSON, fenced code blocks, and prose around the object.
-    Balanced-brace scanning respects strings and escapes, so braces inside
-    text values do not confuse it. Raises :class:`SchemaError` otherwise.
-    """
-
-    if not isinstance(text, str):
-        raise SchemaError(f"expected model text, got {type(text).__name__}")
-    source = _unwrap_code_fence(text.lstrip("\ufeff"))
-    if not source:
-        raise SchemaError("model returned an empty response; expected a JSON object")
+def _object_from_source(source: str) -> dict[str, Any]:
     if source.startswith("["):
         raise SchemaError("expected a single JSON object, got a JSON array; do not wrap it in a list")
 
@@ -110,6 +99,39 @@ def extract_json_object(text: str) -> dict[str, Any]:
     if non_object_error is not None:
         raise SchemaError(non_object_error)
     raise SchemaError("no JSON object found in model output")
+
+
+def extract_json_object(text: str) -> dict[str, Any]:
+    """Extract the first valid JSON object from raw model text.
+
+    Handles plain JSON, fenced code blocks, and prose around the object.
+    Balanced-brace scanning respects strings and escapes, so braces inside
+    text values do not confuse it. Raises :class:`SchemaError` otherwise.
+    """
+
+    if not isinstance(text, str):
+        raise SchemaError(f"expected model text, got {type(text).__name__}")
+    stripped = text.lstrip("\ufeff")
+    full = stripped.strip()
+    if not full:
+        raise SchemaError("model returned an empty response; expected a JSON object")
+    inner = _fenced_inner(stripped)
+    if inner is None:
+        return _object_from_source(full)
+    try:
+        return _object_from_source(inner)
+    except SchemaError as fenced_error:
+        # The fence does not always wrap the object itself: a model may put an
+        # explanation in the fence and the JSON after it, or keep a broken JSON
+        # attempt in the fence and correct itself further down. Only the fenced
+        # text has been tried so far, so retry on the whole reply before giving
+        # up. A fenced JSON array is still rejected as such.
+        if inner.startswith("["):
+            raise
+        try:
+            return _object_from_source(full)
+        except SchemaError:
+            raise fenced_error from None
 
 
 def _clip(text: str, limit: int) -> str:
