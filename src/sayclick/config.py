@@ -409,8 +409,18 @@ def _split_inline_items(inner: str, source: str, lineno: int) -> list[str]:
     return items
 
 
-_INT_RE = re.compile(r"^[+-]?[0-9][0-9_]*$")
-_FLOAT_RE = re.compile(r"^[+-]?[0-9][0-9_]*(?:\.[0-9][0-9_]*)?(?:[eE][+-]?[0-9][0-9_]*)?$")
+# TOML numbers: underscores only between digits, and no leading zeros in the
+# integer part (0, +0, -0, 0.5 and 0e0 are fine). The looser shape patterns let
+# malformed literals raise a specific "invalid ... literal" error instead of
+# the generic unsupported-value message.
+_INT_RE = re.compile(r"^[+-]?(?:0|[1-9](?:_?[0-9])*)$")
+_INT_SHAPE_RE = re.compile(r"^[+-]?[0-9][0-9_]*$")
+_FLOAT_RE = re.compile(
+    r"^[+-]?(?:0|[1-9](?:_?[0-9])*)"
+    r"(?:\.[0-9](?:_?[0-9])*)?"
+    r"(?:[eE][+-]?[0-9](?:_?[0-9])*)?$"
+)
+_FLOAT_SHAPE_RE = re.compile(r"^[+-]?[0-9][0-9_]*(?:\.[0-9_]*)?(?:[eE][+-]?[0-9_]*)?$")
 
 
 def _parse_toml_scalar(raw: str, source: str, lineno: int, _depth: int = 0) -> Any:
@@ -443,15 +453,15 @@ def _parse_toml_scalar(raw: str, source: str, lineno: int, _depth: int = 0) -> A
         ]
     if value in ("true", "false"):
         return value == "true"
-    if _INT_RE.match(value):
-        if "__" in value or value.endswith("_"):
+    if _INT_SHAPE_RE.match(value):
+        if not _INT_RE.match(value):
             raise ConfigError(f"{source}:{lineno}: invalid integer literal {value!r}")
         try:
             return int(value.replace("_", ""))
         except ValueError as exc:
             raise ConfigError(f"{source}:{lineno}: invalid or too-large integer literal") from exc
-    if _FLOAT_RE.match(value) and any(ch in value for ch in ".eE"):
-        if "__" in value:
+    if _FLOAT_SHAPE_RE.match(value) and any(ch in value for ch in ".eE"):
+        if not _FLOAT_RE.match(value):
             raise ConfigError(f"{source}:{lineno}: invalid float literal {value!r}")
         try:
             number = float(value.replace("_", ""))

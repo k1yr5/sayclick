@@ -411,6 +411,24 @@ def test_fallback_parser_sample_matches_tomllib() -> None:
     assert fallback_parse_toml(SAMPLE_TOML) == parse_toml_text(SAMPLE_TOML)
 
 
+def test_fallback_parser_numeric_literals_match_tomllib() -> None:
+    accepted = [
+        "n = 0",
+        "n = +0",
+        "n = -0",
+        "n = 1_000",
+        "n = 0.0",
+        "n = -0.0",
+        "n = 0e0",
+        "n = 1_0.5",
+        "n = 1_000.000_1",
+        "n = 1e+5",
+        "n = 1_0e1_0",
+    ]
+    for text in accepted:
+        assert fallback_parse_toml(text) == parse_toml_text(text), text
+
+
 @pytest.mark.parametrize(
     ("text", "match"),
     [
@@ -427,6 +445,14 @@ def test_fallback_parser_sample_matches_tomllib() -> None:
         ("[capture]\nitems = [1, 2\n", "unterminated array"),
         ("[capture]\nitems = [1, \"two]\n", "unterminated string"),
         ("[capture]\nn = 1__2\n", "invalid integer"),
+        ("[capture]\nn = 01\n", "invalid integer"),
+        ("[capture]\nn = 0_0\n", "invalid integer"),
+        ("[capture]\nn = +01\n", "invalid integer"),
+        ("[capture]\nn = 01.5\n", "invalid float"),
+        ("[capture]\nn = 1.5_\n", "invalid float"),
+        ("[capture]\nn = 1_.5\n", "invalid float"),
+        ("[capture]\nn = 1e5_\n", "invalid float"),
+        ("[capture]\nn = 1_e5\n", "invalid float"),
         ("[capture]\nn = 1.2.3\n", "unsupported TOML value"),
         ("[[model]]\n", "invalid table header"),
     ],

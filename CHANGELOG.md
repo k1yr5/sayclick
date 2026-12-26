@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - README links to the sibling projects `fleetdeck` and `pocketagent` are now absolute URLs. GitHub had been clamping `../../<repo>` to `/k1yr5/sayclick/<repo>`, which 404ed.
+- The bundled fallback TOML parser (used when `tomllib`/`tomli` is not installed) now rejects malformed numeric literals the way `tomllib` does: leading zeros such as `01` or `00.5`, and underscores that do not sit between two digits such as `1.5_`, `1_.5` or `1_e5`. Previously it silently read them as valid numbers instead of raising a config error.
 
 ## [0.1.0] - 2026-12-25
 
