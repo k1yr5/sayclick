@@ -429,11 +429,32 @@ def test_fallback_parser_numeric_literals_match_tomllib() -> None:
         assert fallback_parse_toml(text) == parse_toml_text(text), text
 
 
+def test_fallback_parser_basic_string_escapes_match_tomllib() -> None:
+    accepted = [
+        r's = "\b\t\n\f\r\"\\"',
+        r's = "\u00e9 \U0001F600"',
+        r's = "\U0001f680"',
+        "s = \"tab\tinside\"",
+        r's = "plain \\ backslash"',
+        r's = "\u0000"',
+    ]
+    for text in accepted:
+        assert fallback_parse_toml(text) == parse_toml_text(text), text
+
+
 @pytest.mark.parametrize(
     ("text", "match"),
     [
         ("[model]\nbackend = \n", "missing value"),
         ('[model]\nbackend = "mock\n', "invalid string"),
+        ('[model]\nbackend = "\\/"\n', "invalid string"),
+        ('[model]\nbackend = "\\a"\n', "invalid string"),
+        ('[model]\nbackend = "\\x41"\n', "invalid string"),
+        ('[model]\nbackend = "\\u12"\n', "invalid string"),
+        ('[model]\nbackend = "\\uD800"\n', "invalid string"),
+        ('[model]\nbackend = "\\U00110000"\n', "invalid string"),
+        ('[model]\nbackend = "a\x01b"\n', "invalid string"),
+        ('[model]\nbackend = "ok" trailing\n', "invalid string"),
         ("[model]\nbackend = 'unterminated\n", "invalid literal string"),
         ("[model]\nbackend = mock\n", "unsupported TOML value"),
         ("[model]\nbackend = {a = 1}\n", "unsupported TOML value"),

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import ipaddress
-import json
 import math
 import os
 import re
@@ -423,6 +422,72 @@ _FLOAT_RE = re.compile(
 _FLOAT_SHAPE_RE = re.compile(r"^[+-]?[0-9][0-9_]*(?:\.[0-9_]*)?(?:[eE][+-]?[0-9_]*)?$")
 
 
+_TOML_STRING_ESCAPES: dict[str, str] = {
+    "b": "\b",
+    "t": "\t",
+    "n": "\n",
+    "f": "\f",
+    "r": "\r",
+    '"': '"',
+    "\\": "\\",
+}
+_HEX_DIGITS = frozenset("0123456789abcdefABCDEF")
+
+
+def _parse_toml_basic_string(value: str, source: str, lineno: int) -> str:
+    """Decode a TOML basic string using TOML escapes instead of JSON's.
+
+    JSON and TOML disagree on several escapes: TOML accepts ``\\UXXXXXXXX`` and
+    raw tabs inside strings but rejects ``\\/``, and surrogate escapes are not
+    valid scalar values. Reusing ``json.loads`` here silently accepted ``\\/``
+    and rejected valid strings.
+    """
+
+    out: list[str] = []
+    index = 1
+    length = len(value)
+    while index < length:
+        char = value[index]
+        if char == '"':
+            if index != length - 1:
+                raise ConfigError(
+                    f"{source}:{lineno}: invalid string (unexpected text after closing quote)"
+                )
+            return "".join(out)
+        if char != "\\":
+            code = ord(char)
+            if (code < 0x20 and char != "\t") or code == 0x7F:
+                raise ConfigError(
+                    f"{source}:{lineno}: invalid string (control character must be escaped)"
+                )
+            out.append(char)
+            index += 1
+            continue
+        index += 1
+        if index >= length:
+            raise ConfigError(f"{source}:{lineno}: invalid string (unterminated escape)")
+        escape = value[index]
+        if escape in _TOML_STRING_ESCAPES:
+            out.append(_TOML_STRING_ESCAPES[escape])
+            index += 1
+            continue
+        if escape in ("u", "U"):
+            width = 4 if escape == "u" else 8
+            digits = value[index + 1 : index + 1 + width]
+            if len(digits) != width or any(ch not in _HEX_DIGITS for ch in digits):
+                raise ConfigError(f"{source}:{lineno}: invalid string (invalid \\{escape} escape)")
+            code = int(digits, 16)
+            if code > 0x10FFFF or 0xD800 <= code <= 0xDFFF:
+                raise ConfigError(
+                    f"{source}:{lineno}: invalid string (\\{escape} escape is not a Unicode scalar value)"
+                )
+            out.append(chr(code))
+            index += 1 + width
+            continue
+        raise ConfigError(f"{source}:{lineno}: invalid string (unknown escape \\{escape})")
+    raise ConfigError(f"{source}:{lineno}: invalid string (unterminated string)")
+
+
 def _parse_toml_scalar(raw: str, source: str, lineno: int, _depth: int = 0) -> Any:
     value = raw.strip()
     if not value:
@@ -430,13 +495,7 @@ def _parse_toml_scalar(raw: str, source: str, lineno: int, _depth: int = 0) -> A
     if _depth > 32:
         raise ConfigError(f"{source}:{lineno}: array values are nested too deeply")
     if value.startswith('"'):
-        try:
-            parsed = json.loads(value)
-        except json.JSONDecodeError as exc:
-            raise ConfigError(f"{source}:{lineno}: invalid string ({exc.msg})") from exc
-        if not isinstance(parsed, str):
-            raise ConfigError(f"{source}:{lineno}: invalid string value")
-        return parsed
+        return _parse_toml_basic_string(value, source, lineno)
     if value.startswith("'"):
         if len(value) < 2 or not value.endswith("'") or "'" in value[1:-1]:
             raise ConfigError(f"{source}:{lineno}: invalid literal string")
