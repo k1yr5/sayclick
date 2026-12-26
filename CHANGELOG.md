@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Nothing yet. Add your entries here under `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, or `Security` before opening a pull request.
 
+### Fixed
+
+- README links to the sibling projects `fleetdeck` and `pocketagent` now use `../../<repo>`, so they resolve to `/k1yr5/<repo>` on GitHub instead of 404ing under `/k1yr5/sayclick/blob/`.
+
 ## [0.1.0] - 2026-12-25
 
 First public release. Say it. It clicks.
