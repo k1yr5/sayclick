@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- README links to the sibling projects `fleetdeck` and `pocketagent` now use `../../<repo>`, so they resolve to `/k1yr5/<repo>` on GitHub instead of 404ing under `/k1yr5/sayclick/blob/`.
+- README links to the sibling projects `fleetdeck` and `pocketagent` are now absolute URLs. GitHub had been clamping `../../<repo>` to `/k1yr5/sayclick/<repo>`, which 404ed.
 
 ## [0.1.0] - 2026-12-25
 
