@@ -79,6 +79,19 @@ def test_license_is_mit() -> None:
     assert "THE SOFTWARE IS PROVIDED \"AS IS\"" in text
 
 
+def test_docs_point_at_the_k1yr5_repo_not_the_dead_org() -> None:
+    # github.com/sayclick/sayclick 404s, and there is no v0.1.0 tag or release
+    # to link to, so the changelog link refs were dead twice over.
+    for relative in ("CHANGELOG.md", "docs/DEMO_SCRIPT.md", "README.md", "launch/LAUNCH.md"):
+        text = (ROOT / relative).read_text(encoding="utf-8")
+        assert "github.com/sayclick/sayclick" not in text, relative
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert "[Unreleased]:" not in changelog
+    assert "[0.1.0]:" not in changelog
+    demo = (ROOT / "docs" / "DEMO_SCRIPT.md").read_text(encoding="utf-8")
+    assert "github.com/k1yr5/sayclick" in demo
+
+
 def test_launch_kit_contains_each_channel_and_five_alternatives() -> None:
     text = (ROOT / "launch" / "LAUNCH.md").read_text(encoding="utf-8")
     assert "## Show HN" in text
