@@ -73,6 +73,15 @@ def test_extract_skips_stray_unbalanced_brace_in_prose() -> None:
     assert extract_json_object('note { broken prose then {"ok": true}') == {"ok": True}
 
 
+def test_extract_falls_back_to_full_text_when_fenced_block_is_not_the_object() -> None:
+    # A model may fence an explanation and put the JSON after it.
+    fenced_prose = '```\nHere is the decision:\n```\n{"action": "done", "reason": "already on the page"}'
+    assert extract_json_object(fenced_prose)["action"] == "done"
+    # Or leave a malformed attempt in the fence and a valid object later on.
+    retry = '```json\n{"action": "click",}\n```\nRevised:\n{"action": "done", "reason": "fixed"}'
+    assert extract_json_object(retry)["reason"] == "fixed"
+
+
 @pytest.mark.parametrize(
     ("text", "match"),
     [
