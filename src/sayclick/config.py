@@ -532,20 +532,59 @@ def _parse_toml_scalar(raw: str, source: str, lineno: int, _depth: int = 0) -> A
     raise ConfigError(f"{source}:{lineno}: unsupported TOML value {value!r}")
 
 
+def _toml_array_state(text: str) -> tuple[int, bool]:
+    """Return ``(bracket depth, inside a quoted string)`` for an array value.
+
+    Used to tell whether an array that starts on one line closes on it. Quotes
+    and escapes are skipped so brackets inside strings or comments do not count.
+    """
+
+    depth = 0
+    in_single = False
+    in_double = False
+    escaped = False
+    for ch in text:
+        if in_double:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_double = False
+        elif in_single:
+            if ch == "'":
+                in_single = False
+        elif ch == '"':
+            in_double = True
+        elif ch == "'":
+            in_single = True
+        elif ch == "[":
+            depth += 1
+        elif ch == "]":
+            depth -= 1
+    return depth, in_single or in_double
+
+
 def fallback_parse_toml(text: str, source: str = "<config>") -> dict[str, Any]:
     """Small TOML subset parser used only when tomllib/tomli are unavailable.
 
     Supports ``[section]`` tables, bare keys, basic/literal strings, booleans,
     integers, floats, and arrays of those scalar values -- everything
-    sayclick's config schema uses.
+    sayclick's config schema uses. Arrays may span several lines, as TOML
+    allows, with comments and a trailing comma before the closing bracket.
     """
 
     data: dict[str, Any] = {}
     seen_tables: set[str] = set()
     current: dict[str, Any] = data
     current_name: Optional[str] = None
+    lines = text.splitlines()
+    index = 0
 
-    for lineno, raw_line in enumerate(text.splitlines(), 1):
+    while index < len(lines):
+        lineno = index + 1
+        raw_line = lines[index]
+        index += 1
         if lineno == 1 and raw_line.startswith("\ufeff"):
             raw_line = raw_line[1:]
         line = _strip_toml_comment(raw_line).strip()
@@ -574,6 +613,21 @@ def fallback_parse_toml(text: str, source: str = "<config>") -> dict[str, Any]:
         if key in current:
             location = f"[{current_name}]." if current_name else ""
             raise ConfigError(f"{source}:{lineno}: duplicate key {location}{key}")
+        if raw_value.lstrip().startswith("["):
+            depth, in_string = _toml_array_state(raw_value)
+            if in_string:
+                raise ConfigError(f"{source}:{lineno}: invalid string (unterminated string)")
+            while depth > 0:
+                if index >= len(lines):
+                    raise ConfigError(f"{source}:{lineno}: unterminated array")
+                more = _strip_toml_comment(lines[index]).strip()
+                index += 1
+                if not more:
+                    continue
+                raw_value = raw_value.rstrip() + " " + more
+                depth, in_string = _toml_array_state(raw_value)
+                if in_string:
+                    raise ConfigError(f"{source}:{lineno}: invalid string (unterminated string)")
         current[key] = _parse_toml_scalar(raw_value, source, lineno)
 
     return data

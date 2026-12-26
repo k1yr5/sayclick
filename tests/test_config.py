@@ -442,6 +442,28 @@ def test_fallback_parser_basic_string_escapes_match_tomllib() -> None:
         assert fallback_parse_toml(text) == parse_toml_text(text), text
 
 
+def test_fallback_parser_multiline_arrays_match_tomllib() -> None:
+    text = (
+        "[capture]\n"
+        "items = [\n"
+        '  "a",  # comment inside the array\n'
+        "  2,\n"
+        "  [true, false],\n"
+        "]\n"
+        "escaped = [\n"
+        '  "closing ] inside a string",\n'
+        "  'literal # not a comment',\n"
+        "]\n"
+        "empty = [\n"
+        "]\n"
+    )
+    data = fallback_parse_toml(text)
+    assert data == parse_toml_text(text)
+    assert data["capture"]["items"] == ["a", 2, [True, False]]
+    assert data["capture"]["escaped"] == ["closing ] inside a string", "literal # not a comment"]
+    assert data["capture"]["empty"] == []
+
+
 @pytest.mark.parametrize(
     ("text", "match"),
     [
@@ -465,6 +487,8 @@ def test_fallback_parser_basic_string_escapes_match_tomllib() -> None:
         ("[model]\nx = 1\n[model]\ny = 2\n", "duplicate table"),
         ("[capture]\nitems = [1, 2\n", "unterminated array"),
         ("[capture]\nitems = [1, \"two]\n", "unterminated string"),
+        ("[capture]\nitems = [\n  1,\n", "unterminated array"),
+        ('[capture]\nitems = [\n  "a\n]\n', "unterminated string"),
         ("[capture]\nn = 1__2\n", "invalid integer"),
         ("[capture]\nn = 01\n", "invalid integer"),
         ("[capture]\nn = 0_0\n", "invalid integer"),
