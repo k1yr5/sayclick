@@ -248,6 +248,33 @@ def test_trace_with_bom_and_blank_lines_is_read(tmp_path: Path) -> None:
     assert trace.actions == ()
 
 
+def test_trace_round_trips_unicode_line_separators(tmp_path: Path) -> None:
+    # U+2028/U+2029/U+0085 are valid unescaped inside JSON strings and
+    # TraceWriter writes them raw; reading must only split on real newlines.
+    path = tmp_path / "unicode.jsonl"
+    text = "first line\u2028second line\u2029next\u0085nel"
+    with TraceWriter(path) as writer:
+        writer.write("run_start", goal="notes", backend="mock", dry_run=True)
+        writer.write(
+            "action",
+            step_index=0,
+            status="dry_run",
+            frame={"width": 100, "height": 50},
+            action={"action": "type", "text": text, "reason": "typing"},
+        )
+        writer.write("finish", status="completed")
+    pairs = read_trace_events(path)
+    assert [event["type"] for _, event in pairs] == ["run_start", "action", "finish"]
+    trace = load_trace(path)
+    assert len(trace.actions) == 1
+    assert trace.actions[0].action.text == text
+    replay = replay_trace(path)
+    assert replay.replayed_count == 1
+    assert replay.steps[0].recorded.action.text == text
+    dumped = json.dumps(replay.to_dict(), allow_nan=False)
+    assert json.loads(dumped)["steps"][0]["action"]["text"] == text
+
+
 def test_finalizing_action_step_label(tmp_path: Path) -> None:
     path = write_jsonl(
         tmp_path / "final.jsonl",

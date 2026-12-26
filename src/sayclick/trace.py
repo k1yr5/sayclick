@@ -237,9 +237,14 @@ def read_trace_events(path: str | Path) -> list[tuple[int, dict[str, Any]]]:
     if not trace_path.is_file():
         raise TraceError(f"Trace path is not a file: {trace_path}")
     try:
-        lines = trace_path.read_text(encoding="utf-8-sig").splitlines()
+        content = trace_path.read_text(encoding="utf-8-sig")
     except (OSError, UnicodeError) as exc:
         raise TraceError(f"Could not read trace file {trace_path}: {exc}") from exc
+    # Split on real line breaks only. str.splitlines() also breaks on U+2028,
+    # U+2029, U+0085 and friends, which are legal unescaped inside JSON strings
+    # and are written raw by TraceWriter (ensure_ascii=False), so a recorded
+    # action text or goal containing one made the trace unreadable.
+    lines = content.replace("\r\n", "\n").replace("\r", "\n").split("\n")
 
     events: list[tuple[int, dict[str, Any]]] = []
     for line_no, raw in enumerate(lines, 1):
