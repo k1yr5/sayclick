@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import importlib.util
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Callable, Optional
 
@@ -63,6 +64,11 @@ def _normalize_transcript(result: Any) -> str:
         return ""
     if isinstance(result, str):
         return " ".join(result.split())
+    if isinstance(result, (bytes, bytearray, Mapping)):
+        # Iterating these would treat byte values or dict keys as transcript text.
+        raise VoiceError(
+            f"Transcriber returned an unsupported result type: {type(result).__name__}"
+        )
     parts: list[str] = []
     try:
         iterator = iter(result)
