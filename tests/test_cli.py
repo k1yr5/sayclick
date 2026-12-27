@@ -443,6 +443,36 @@ def test_format_event_lines_for_all_event_types() -> None:
     )
     assert done == ["[step 1/2] decide: done - ok"]
 
+def test_format_event_lines_tolerate_malformed_numeric_and_step_fields() -> None:
+    frame = cli.format_event_lines(
+        {"type": "frame", "stage": "initial", "bytes": "oops", "width": 640, "height": 480, "source": "synthetic"}
+    )
+    assert frame == ["[frame] 640x480 via synthetic (0.0 KB, image)"]
+    executed = cli.format_event_lines(
+        {"type": "action", "status": "executed", "detail": "click left", "duration_ms": "oops"}
+    )
+    assert executed == ["[action] click left (driver=?, 0 ms)"]
+    finish = cli.format_event_lines(
+        {"type": "finish", "status": "completed", "actions_executed": 1, "steps_completed": 1, "elapsed_ms": None, "trace": "t.jsonl"}
+    )
+    assert finish == ["[finish] completed - 1 action(s), 1 step(s), 0.00s | trace: t.jsonl"]
+    plan = cli.format_event_lines(
+        {
+            "type": "plan",
+            "summary": "Do it",
+            "steps": [
+                {"intent": "Open app"},
+                "not a step",
+                {"intent": "Click ok", "hint": {"action": "click", "x": 0.5, "y": 0.5}},
+            ],
+        }
+    )
+    assert plan == [
+        "[plan] 3 step(s) - Do it",
+        "  1. Open app",
+        "  3. Click ok  [hint: click left (0.5, 0.5)]",
+    ]
+
 
 def test_action_brief_for_all_action_types() -> None:
     assert cli._action_brief({"action": "move", "x": 0.5, "y": 0.25}) == "move (0.5, 0.25)"
