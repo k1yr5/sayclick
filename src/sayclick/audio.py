@@ -38,7 +38,7 @@ def _detect_windows() -> AudioStatus:
 
 
 def _count_alsa_cards(text: str) -> int:
-    return sum(1 for line in text.splitlines() if re.match(r"^\s*\d+\s+\[", line))
+    return sum(1 for line in text.splitlines() if re.match(r"^\s*\d+\s+\[", line, re.ASCII))
 
 
 def _detect_linux() -> AudioStatus:

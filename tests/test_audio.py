@@ -196,3 +196,17 @@ def test_count_alsa_cards_handles_multi_digit_and_zero_padded_card_indexes() -> 
         "99 [Loopback       ]: Loopback - Loopback\n"
     )
     assert audio_module._count_alsa_cards(text) == 4
+
+
+def test_count_alsa_cards_ignores_non_ascii_digits_and_whitespace() -> None:
+    # /proc/asound/cards is plain ASCII. Without re.ASCII, \d also matches
+    # Arabic-Indic or fullwidth digits and \s matches U+3000, so a device name
+    # that happened to start that way would be counted as an extra card.
+    text = (
+        " 0 [PCH            ]: HDA-Intel - HDA Intel PCH\n"
+        "\u0663 [USB           ]: USB-Audio - fake Arabic-Indic index\n"
+        "\uff11 [NVidia        ]: HDA-Intel - fake fullwidth index\n"
+        "\u3000 2\u3000[Loopback       ]: Loopback - fake ideographic space\n"
+        "\u00a03 [HDMI           ]: HDA-Intel - fake no-break space\n"
+    )
+    assert audio_module._count_alsa_cards(text) == 1
