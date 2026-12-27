@@ -1,0 +1,61 @@
+"""Edge cases for KillSwitch startup and polling fallbacks."""
+
+from __future__ import annotations
+
+import sys
+from types import SimpleNamespace
+
+import pytest
+
+from sayclick import safety
+from sayclick.safety import KillSwitch
+
+
+def test_kill_switch_falls_back_when_pynput_listener_start_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    class BrokenListener:
+        def __init__(self, on_press):
+            self.on_press = on_press
+            self.daemon = False
+
+        def start(self) -> None:
+            raise OSError("listener unavailable")
+
+    fake_key = SimpleNamespace(esc=object())
+    fake_module = SimpleNamespace(
+        keyboard=SimpleNamespace(Key=fake_key, Listener=lambda *, on_press: BrokenListener(on_press))
+    )
+    monkeypatch.setitem(sys.modules, "pynput", fake_module)
+    monkeypatch.setattr(safety.importlib.util, "find_spec", lambda name: object())
+
+    switch = KillSwitch("esc", enabled=True)
+    assert switch.start() is switch
+    expected = "win32-poll" if sys.platform == "win32" else "interrupt-only"
+    assert switch.driver == expected
+    assert switch._listener is None
+
+
+def test_kill_switch_poll_returns_false_when_key_query_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    def broken_query(vk: int) -> int:
+        raise OSError("user32 unavailable")
+
+    fake_windll = SimpleNamespace(user32=SimpleNamespace(GetAsyncKeyState=broken_query))
+    monkeypatch.setattr(safety.ctypes, "windll", fake_windll, raising=False)
+
+    switch = KillSwitch("esc", enabled=True, prefer_pynput=False)
+    switch.driver = "win32-poll"
+    switch._vk = 0x1B
+
+    assert switch.poll() is False
+    assert switch.triggered is False
+
+
+def test_kill_switch_stop_ignores_listener_errors() -> None:
+    class FailingListener:
+        def stop(self) -> None:
+            raise RuntimeError("already gone")
+
+    switch = KillSwitch("esc")
+    switch._listener = FailingListener()
+
+    switch.stop()
+    assert switch._listener is None
