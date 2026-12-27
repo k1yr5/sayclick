@@ -18,6 +18,8 @@ def _install_fake_gdi(
     width: int = 2,
     height: int = 2,
     getdc: int = 101,
+    memdc: int = 202,
+    bitmap: int = 303,
     bitblt: int = 1,
     lines: int | None = None,
     bgra: bytes | None = None,
@@ -49,8 +51,8 @@ def _install_fake_gdi(
             })
         assert name == "gdi32"
         return SimpleNamespace(**{
-            "CreateCompatibleDC": stub("CreateCompatibleDC", lambda dc: 202),
-            "CreateCompatibleBitmap": stub("CreateCompatibleBitmap", lambda dc, w, h: 303),
+            "CreateCompatibleDC": stub("CreateCompatibleDC", lambda dc: memdc),
+            "CreateCompatibleBitmap": stub("CreateCompatibleBitmap", lambda dc, w, h: bitmap),
             "SelectObject": stub("SelectObject", lambda dc, obj: 1),
             "BitBlt": stub("BitBlt", lambda *args: bitblt),
             "GetDIBits": stub("GetDIBits", get_dibits),
@@ -140,6 +142,48 @@ def test_gdi_capture_rejects_partial_scanline_copy_and_cleans_up(
     assert [name for name, _ in calls][-4:] == [
         "SelectObject",
         "DeleteObject",
+        "DeleteDC",
+        "ReleaseDC",
+    ]
+
+
+@pytest.mark.parametrize(("width", "height"), [(0, 2), (2, 0), (-1, 2)])
+def test_gdi_capture_rejects_non_positive_monitor_before_getdc(
+    monkeypatch: pytest.MonkeyPatch, width: int, height: int
+) -> None:
+    calls = _install_fake_gdi(monkeypatch, width=width, height=height)
+    with pytest.raises(ScreenUnavailableError, match="no interactive desktop / primary monitor reported"):
+        _capture_windows_gdi(2, 70)
+    assert [name for name, _ in calls] == ["GetSystemMetrics", "GetSystemMetrics"]
+
+
+def test_gdi_capture_releases_dc_when_compatible_dc_creation_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = _install_fake_gdi(monkeypatch, memdc=0)
+    with pytest.raises(ScreenUnavailableError, match="CreateCompatibleDC failed"):
+        _capture_windows_gdi(2, 70)
+    assert [name for name, _ in calls] == [
+        "GetSystemMetrics",
+        "GetSystemMetrics",
+        "GetDC",
+        "CreateCompatibleDC",
+        "ReleaseDC",
+    ]
+
+
+def test_gdi_capture_releases_dc_when_bitmap_creation_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = _install_fake_gdi(monkeypatch, bitmap=0)
+    with pytest.raises(ScreenUnavailableError, match="CreateCompatibleBitmap failed"):
+        _capture_windows_gdi(2, 70)
+    assert [name for name, _ in calls] == [
+        "GetSystemMetrics",
+        "GetSystemMetrics",
+        "GetDC",
+        "CreateCompatibleDC",
+        "CreateCompatibleBitmap",
         "DeleteDC",
         "ReleaseDC",
     ]
