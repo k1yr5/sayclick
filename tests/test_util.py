@@ -28,3 +28,12 @@ def test_utc_now_iso_is_parseable_utc_with_millisecond_utc_designator() -> None:
     assert parsed.tzinfo is not None
     assert parsed.utcoffset() == timedelta(0)
     assert abs((datetime.now(timezone.utc) - parsed).total_seconds()) < 5
+
+
+def test_utc_now_iso_uses_exactly_three_fractional_digits_before_z() -> None:
+    stamp = utc_now_iso()
+    assert len(stamp) == 24
+    assert stamp[4] == "-" and stamp[7] == "-" and stamp[10] == "T"
+    assert stamp[13] == ":" and stamp[16] == ":"
+    assert stamp[19] == "." and stamp[23] == "Z"
+    assert stamp[20:23].isdigit()
