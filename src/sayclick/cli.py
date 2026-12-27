@@ -10,6 +10,7 @@ from dataclasses import replace
 from typing import Any, Mapping, Optional, Sequence
 
 from ._version import __version__
+from .actions import _shorten
 from .agent import Agent
 from .backends import Backend, create_backend
 from .config import Config, SUPPORTED_BACKENDS, load_config
@@ -198,9 +199,7 @@ def _action_brief(action: Mapping[str, Any]) -> str:
     if kind == "wait":
         return f"wait {_num(action.get('seconds'))}s"
     if kind == "type":
-        text = json.dumps(str(action.get("text", "")), ensure_ascii=True)
-        if len(text) > 42:
-            text = text[:39] + '..."'
+        text = _shorten(str(action.get("text", "")), 42)
         return f"type {text}"
     if kind == "key":
         return f"press {action.get('key', '?')}"
