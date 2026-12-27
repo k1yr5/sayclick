@@ -112,6 +112,28 @@ def test_detect_audio_linux_unreadable_cards_falls_through(monkeypatch: pytest.M
     assert "no ALSA sound card or capture device found" in status.detail
 
 
+def test_detect_audio_linux_unreadable_snd_dir_falls_through(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(audio_module.sys, "platform", "linux")
+
+    class UnreadableSnd:
+        def is_dir(self) -> bool:
+            return True
+
+        def glob(self, pattern: str):
+            raise PermissionError("permission denied")
+
+    mapping = {"/proc/asound/cards": tmp_path / "missing-cards", "/dev/snd": UnreadableSnd()}
+    real_path = Path
+    monkeypatch.setattr(audio_module, "Path", lambda p: mapping.get(str(p), real_path(p)))
+    status = detect_audio()
+    assert status.available is False
+    assert status.inputs == 0
+    assert status.decisive is True
+    assert "no ALSA sound card or capture device found" in status.detail
+
+
 def test_detect_audio_macos_and_other_platforms_are_inconclusive(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(audio_module.sys, "platform", "darwin")
     mac = detect_audio()
