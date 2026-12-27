@@ -178,6 +178,8 @@ def test_perception_adapter_rejects_bad_frames() -> None:
         adapter.adapt(ScreenFrame(width=10, height=10, image_bytes=b""))
     with pytest.raises(SchemaError, match="empty screen frame"):
         frame_b64(ScreenFrame(width=1, height=1, image_bytes=b""))
+    with pytest.raises(SchemaError, match="empty screen frame"):
+        frame_data_url(ScreenFrame(width=1, height=1, image_bytes=b""))
 
 
 def test_screen_frame_input_dimensions_and_downscale_summary() -> None:
