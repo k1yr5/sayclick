@@ -15,6 +15,12 @@ def test_contains_surrogate_detects_lone_utf16_surrogates() -> None:
     assert contains_surrogate("emoji \U0001f680 and unicode \u00e9") is False
 
 
+def test_contains_surrogate_allows_valid_code_points_next_to_surrogate_range() -> None:
+    assert contains_surrogate("\ud7ff") is False
+    assert contains_surrogate("\ue000") is False
+    assert contains_surrogate("before\ud7ff\ue000after") is False
+
+
 def test_utc_now_iso_is_parseable_utc_with_millisecond_utc_designator() -> None:
     stamp = utc_now_iso()
     assert stamp.endswith("Z")
