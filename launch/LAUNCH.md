@@ -9,7 +9,7 @@ Quick pre-flight:
 
 - [ ] `pytest -q` passes; `sayclick run "Open the demo folder and verify the three files" --mock` works on a clean clone.
 - [ ] `examples/mock-trace.jsonl` replays cleanly.
-- [ ] `README.md` placeholder links (`<your-fork-url>`, `docs/demo.gif`) are replaced and the `fleetdeck` / `pocketagent` links point to the published sibling repos.
+- [ ] `README.md` demo placeholder (`docs/demo.gif`) is replaced and the `fleetdeck` / `pocketagent` links point to the published sibling repos.
 - [ ] Upload `assets/social-preview.svg` (or a PNG export) as the GitHub social preview; confirm `assets/banner.svg` renders in the README.
 - [ ] Demo GIF is under ~8 MB and readable at 720–800 px wide.
 - [ ] You can answer "how is this different from a full framework?" in two sentences: smaller surface, any backend, zero required dependencies, dry-run-first, explicit repair + replay.
