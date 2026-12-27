@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from sayclick import cli
+from sayclick.agent import RunResult
 from sayclick.errors import MissingDependencyError
 from sayclick.trace import load_trace
 
@@ -463,3 +464,71 @@ def test_version_flag(capsys) -> None:
         cli.main(["--version"])
     assert excinfo.value.code == 0
     assert "sayclick 0.1.0" in capsys.readouterr().out
+
+def _fake_run_result(status: str, message: str = "") -> RunResult:
+    return RunResult(
+        status=status,
+        goal="Open the demo",
+        backend="mock",
+        dry_run=True,
+        plan=None,
+        actions_executed=1,
+        steps_completed=0,
+        trace_path=Path("traces") / "run.jsonl",
+        elapsed_ms=1.0,
+        message=message,
+    )
+
+@pytest.mark.parametrize(
+    ("status", "message", "expected_code"),
+    [
+        ("killed", "kill switch pressed", cli.EXIT_KILLED),
+        ("stalled", "no progress for 3 steps", cli.EXIT_INCOMPLETE),
+        ("error", "backend crashed", cli.EXIT_INCOMPLETE),
+    ],
+)
+def test_run_reports_non_success_statuses_with_distinct_messages(
+    workdir: Path,
+    capsys,
+    monkeypatch: pytest.MonkeyPatch,
+    status: str,
+    message: str,
+    expected_code: int,
+) -> None:
+    class FakeAgent:
+        def __init__(self, config, backend, on_event=None) -> None:
+            pass
+
+        def run(self, goal: str, *, trace_path=None) -> RunResult:
+            assert goal == "Open the demo"
+            return _fake_run_result(status, message)
+
+    monkeypatch.setattr(cli, "Agent", FakeAgent)
+    code = cli.main(["run", "Open the demo", "--mock"])
+    captured = capsys.readouterr()
+    trace = Path("traces") / "run.jsonl"
+    if status == "killed":
+        expected = f"sayclick: stopped by kill switch ({message}); trace: {trace}"
+    elif status == "stalled":
+        expected = f"sayclick: {message}; trace: {trace}"
+    else:
+        expected = f"sayclick: run ended with status {status}; trace: {trace}"
+    assert code == expected_code
+    assert expected in captured.err
+    assert captured.out == ""
+
+def test_run_keyboard_interrupt_prints_notice_and_returns_interrupted_code(
+    workdir: Path, capsys, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class InterruptingAgent:
+        def __init__(self, config, backend, on_event=None) -> None:
+            pass
+
+        def run(self, goal: str, *, trace_path=None) -> RunResult:
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli, "Agent", InterruptingAgent)
+    code = cli.main(["run", "Open the demo", "--mock"])
+    captured = capsys.readouterr()
+    assert code == cli.EXIT_INTERRUPTED
+    assert captured.err == "\nsayclick: interrupted\n"
