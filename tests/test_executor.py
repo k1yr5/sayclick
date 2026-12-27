@@ -527,3 +527,52 @@ def test_windows_sendinput_driver_helpers_without_sending_input() -> None:
     assert mouse.u.mi.mouseData == (2**32 - 120)
     keyup = driver._key_event(vk=0x1B, flags=0x0002)
     assert keyup.u.ki.wVk == 0x1B and keyup.u.ki.dwFlags == 0x0002
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows SendInput structures only exist on Windows")
+def test_windows_sendinput_driver_builds_click_scroll_key_and_typed_batches(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    driver = WindowsSendInputDriver()
+    batches: list[list[object]] = []
+    monkeypatch.setattr(driver, "_screen_size", lambda: (101, 51))
+    monkeypatch.setattr(driver, "_send", lambda inputs: batches.append(list(inputs)))
+
+    # Right double-click: one absolute move followed by two down/up pairs.
+    driver.click(10, 20, "right", 2)
+    assert len(batches) == 1
+    click_events = batches[-1]
+    assert len(click_events) == 5
+    move = click_events[0]
+    assert move.type == 0
+    assert move.u.mi.dwFlags == 0x0001 | 0x8000
+    assert (move.u.mi.dx, move.u.mi.dy) == (6554, 26214)
+    assert [event.u.mi.dwFlags for event in click_events[1:]] == [0x0008, 0x0010, 0x0008, 0x0010]
+
+    # Scroll direction sets the sign of the wheel delta.
+    driver.scroll(10, 20, "down", 3)
+    wheel_down = batches[-1][-1]
+    assert wheel_down.u.mi.dwFlags == 0x0800
+    assert wheel_down.u.mi.mouseData == (2**32 - 360)
+    driver.scroll(10, 20, "up", 2)
+    wheel_up = batches[-1][-1]
+    assert wheel_up.u.mi.dwFlags == 0x0800
+    assert wheel_up.u.mi.mouseData == 240
+
+    # Modifiers are released in reverse order after the target key.
+    driver.press_key("ctrl+shift+t")
+    key_events = batches[-1]
+    assert [event.u.ki.wVk for event in key_events] == [0x11, 0x10, 0x54, 0x54, 0x10, 0x11]
+    assert [event.u.ki.dwFlags for event in key_events] == [0, 0, 0, 0x0002, 0x0002, 0x0002]
+
+    # 33 emoji produce 132 unicode events: a full 128-event batch plus 4 left
+    # over, with each surrogate pair kept together inside a single batch.
+    batches.clear()
+    driver.type_text("\U0001F600" * 33)
+    assert [len(batch) for batch in batches] == [128, 4]
+    assert all(event.u.ki.dwFlags & 0x0004 for batch in batches for event in batch)
+    assert [event.u.ki.wScan for event in batches[0][:4]] == [0xD83D, 0xD83D, 0xDE00, 0xDE00]
+    assert [event.u.ki.wScan for event in batches[1]] == [0xD83D, 0xD83D, 0xDE00, 0xDE00]
+
+    driver.type_text("")
+    assert len(batches) == 2
