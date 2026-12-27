@@ -119,6 +119,10 @@ def test_downscale_rejects_invalid_inputs() -> None:
         downscale_rgb(b"", 2, 2, 0)
     with pytest.raises(ValueError, match="does not match"):
         downscale_rgb(b"\x00" * 5, 2, 2, 2)
+    with pytest.raises(ValueError, match="must be integers"):
+        downscale_rgb(b"\x00" * 3, True, 1, 1)
+    with pytest.raises(ValueError, match="must be integers"):
+        downscale_rgb(b"\x00" * 6, 2.0, 1, 1)  # type: ignore[arg-type]
 
 
 def test_synthetic_frame_properties_and_cache() -> None:

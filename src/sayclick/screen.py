@@ -99,6 +99,8 @@ def downscale_rgb(
 ) -> tuple[int, int, bytearray]:
     """Nearest-neighbor downscale so width <= ``max_width`` (aspect preserved)."""
 
+    if any(isinstance(value, bool) or not isinstance(value, int) for value in (width, height, max_width)):
+        raise ValueError("dimensions and max_width must be integers")
     if width <= 0 or height <= 0 or max_width <= 0:
         raise ValueError("dimensions and max_width must be positive")
     view = memoryview(rgb)
