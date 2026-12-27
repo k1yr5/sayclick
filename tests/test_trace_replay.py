@@ -395,6 +395,36 @@ def test_load_trace_rejects_excessively_nested_json_lines(tmp_path: Path) -> Non
         load_trace(path)
 
 
+def test_load_trace_depth_scan_ignores_brackets_inside_strings(tmp_path: Path) -> None:
+    # One line with far more than 512 bracket characters, but nearly all of
+    # them sit inside string values (including escaped quotes and escaped
+    # backslashes), so the nesting guard must not count them.
+    noise = '{"key": "value with } and [ and { and \\" quote"}' * 200
+    assert noise.count("{") + noise.count("[") > 512
+    path = write_jsonl(
+        tmp_path / "string-noise.jsonl",
+        [
+            {"type": "run_start", "goal": noise, "frame": {"width": 5, "height": 5}},
+            {"type": "finish", "status": "completed"},
+        ],
+    )
+    trace = load_trace(path)
+    assert trace.goal == noise
+    assert trace.status == "completed"
+
+
+def test_load_trace_depth_scan_still_catches_deep_nesting_after_string_noise(tmp_path: Path) -> None:
+    # Escaped quotes and braces in an earlier string value must not throw off
+    # the depth counter before the real 300-level object shows up.
+    noise = '{"}"\\' * 220
+    line = '{"goal": ' + json.dumps(noise) + ', "deep": ' + '{"k": ' * 300 + "1" + "}" * 300 + "}"
+    assert line.count("{") + line.count("[") > 512
+    path = tmp_path / "deep-after-noise.jsonl"
+    path.write_text(line + "\n", encoding="utf-8")
+    with pytest.raises(TraceError, match=r":1: invalid JSON: nesting is too deep"):
+        load_trace(path)
+
+
 def test_replay_reports_line_numbers_for_later_errors(tmp_path: Path) -> None:
     path = write_jsonl(
         tmp_path / "later.jsonl",
