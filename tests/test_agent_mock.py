@@ -253,6 +253,25 @@ def test_live_mode_capture_failure_records_error_trace(tmp_path: Path) -> None:
     assert backend.requests == []
 
 
+def test_keyboard_interrupt_during_decision_records_killed_trace(tmp_path: Path) -> None:
+    plan = plan_json([{"intent": "Click the button", "hint": {"action": "click", "x": 0.2, "y": 0.2}}])
+    backend = ScriptedBackend([plan, lambda _request: (_ for _ in ()).throw(KeyboardInterrupt())], name="scripted")
+    events: list[dict] = []
+    config = Config(dry_run=True, trace_dir=str(tmp_path / "traces"), max_retries=0)
+    agent = Agent(config, backend, capture_fn=synthetic(64, 36), on_event=events.append)
+
+    with pytest.raises(KeyboardInterrupt):
+        agent.run("Click the button")
+
+    assert [e["type"] for e in events] == ["run_start", "frame", "plan", "finish"]
+    trace = load_trace(next((tmp_path / "traces").glob("*.jsonl")))
+    assert trace.status == "killed"
+    assert trace.finish is not None
+    assert trace.finish["status"] == "killed"
+    assert trace.finish["message"] == "interrupted by keyboard"
+    assert trace.finish["actions_executed"] == 0
+
+
 def test_planner_bad_json_exhausts_repairs_and_records_error(tmp_path: Path) -> None:
     backend = ScriptedBackend(["nope", "still nope", "bad again"], name="scripted")
     events: list[dict] = []
