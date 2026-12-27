@@ -13,6 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Loopback base URLs are now recognized only for `http`/`https` URLs with a valid port.
+  Previously `is_loopback_url` looked at the hostname alone, so an address like
+  `ftp://localhost/v1` or `http://localhost:notaport/v1` was treated as a keyless local
+  endpoint instead of requiring an API key.
+- `ModelFormatError` now carries `raw_output` through pickling: unpickled copies used to
+  fall back to an empty string, so the model's raw reply was lost when the error crossed a
+  process boundary.
 - Linux audio probing now counts an ALSA card line only when it starts with ASCII
   digits and whitespace, so a line beginning with another Unicode digit no longer
   inflates the card count reported by `sayclick doctor`.
