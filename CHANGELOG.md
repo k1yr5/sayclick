@@ -13,6 +13,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Linux audio probing now counts an ALSA card line only when it starts with ASCII
+  digits and whitespace, so a line beginning with another Unicode digit no longer
+  inflates the card count reported by `sayclick doctor`.
+- Trace loading rejects negative `step_index` values (as well as booleans and
+  non-integers) with a `TraceError`; a recorded `-1` used to pass validation and
+  then print as `step 0` in replay output.
+- `type` previews now stay within their preview length and cut on a JSON escape
+  boundary, so non-ASCII text near the limit no longer ends in a broken fragment
+  such as `caf\u00...` or produces an over-long preview line.
 - Integer environment overrides (`SAYCLICK_MAX_STEPS`, `SAYCLICK_MAX_WIDTH`, ...) now reject
   malformed digit separators such as `3_`, `1__0` or `+1_`, the same way the bundled TOML
   parser does. The old check accepted any mix of digits and underscores, so `SAYCLICK_MAX_STEPS=3_`
