@@ -113,6 +113,11 @@ def test_extract_rejects_bad_output(text: str, match: str) -> None:
         extract_json_object(text)
 
 
+def test_extract_strips_utf8_bom_before_json_or_fence() -> None:
+    # Windows tools write a UTF-8 BOM; models do it too when echoing a file.
+    assert extract_json_object('\ufeff{"a": 1}') == {"a": 1}
+    assert extract_json_object('\ufeff```json\n{"a": 2}\n```') == {"a": 2}
+
 def test_extract_rejects_non_text() -> None:
     with pytest.raises(SchemaError, match="expected model text"):
         extract_json_object(None)  # type: ignore[arg-type]
