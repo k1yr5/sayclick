@@ -57,3 +57,49 @@ def test_decide_rejects_out_of_range_step_index_before_calling_backend(step_inde
 
     with pytest.raises(SchemaError, match=f"step_index {step_index} is out of range"):
         runner.decide(goal="Open the menu", plan=plan, step_index=step_index, observation=observation)
+
+
+def test_decide_rejects_any_step_index_on_an_empty_plan() -> None:
+    plan = Plan(goal="Already done", summary="Nothing to do.", success_criteria=(), steps=())
+    observation = SimpleNamespace(frame=None, summary="800x600 PNG")
+    runner = FastPath(_NoCallBackend())  # type: ignore[arg-type]
+
+    with pytest.raises(SchemaError, match="step_index 0 is out of range for a plan with 0 steps"):
+        runner.decide(goal="Already done", plan=plan, step_index=0, observation=observation)
+
+
+def test_decide_finalizing_skips_step_range_validation(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured: dict[str, object] = {}
+
+    def fake_complete_json(backend: object, **kwargs: object) -> object:
+        captured.update(kwargs)
+        parser = kwargs["parser"]
+        assert callable(parser)
+        return parser('{"action":"done","reason":"goal satisfied","step_complete":false}')
+
+    monkeypatch.setattr("sayclick.fastpath.complete_json", fake_complete_json)
+    plan = Plan(
+        goal="Open the menu",
+        summary="Open it.",
+        success_criteria=(),
+        steps=(PlanStep(index=0, intent="Open the menu"),),
+    )
+    observation = SimpleNamespace(frame=None, summary="800x600 PNG")
+    runner = FastPath(_NoCallBackend())  # type: ignore[arg-type]
+
+    # During final verification there is no current step, so an out-of-range
+    # step_index must be ignored rather than rejected before the backend runs.
+    action = runner.decide(
+        goal="Open the menu",
+        plan=plan,
+        step_index=99,
+        observation=observation,
+        finalizing=True,
+    )
+
+    assert action.kind == "done"
+    context = captured["context"]
+    assert isinstance(context, dict)
+    assert context["finalizing"] is True
+    assert context["step"] is None
+    assert "FINAL VERIFICATION" in str(captured["user"])
