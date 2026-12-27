@@ -33,7 +33,9 @@ def _fenced_inner(text: str) -> Optional[str]:
     return inner or None
 
 
-def _object_from_source(source: str) -> dict[str, Any]:
+def _scan_roots(source: str, *, track_strings: bool = True) -> tuple[list[list[Any]], bool]:
+    """Build the brace nesting forest. Returns ``(roots, unterminated_string)``."""
+
     if source.startswith("["):
         raise SchemaError("expected a single JSON object, got a JSON array; do not wrap it in a list")
 
@@ -44,7 +46,7 @@ def _object_from_source(source: str) -> dict[str, Any]:
     in_string = False
     escaped = False
     for index, ch in enumerate(source):
-        if in_string:
+        if in_string and track_strings:
             if escaped:
                 escaped = False
             elif ch == "\\":
@@ -65,10 +67,13 @@ def _object_from_source(source: str) -> dict[str, Any]:
         elif ch == "}" and stack:
             node = stack.pop()
             node[1] = index
-        elif ch == '"' and stack:
+        elif ch == '"' and stack and track_strings:
             in_string = True
             escaped = False
 
+    return roots, in_string
+
+def _first_object(roots: list[list[Any]], source: str) -> tuple[Optional[dict[str, Any]], Optional[Exception], Optional[str]]:
     # Walk candidates in source order without recursion. A balanced node is
     # tried once; if it fails to parse, its descendants are skipped (matching
     # the old "jump past this object" behavior). Unclosed nodes are transparent,
@@ -90,9 +95,29 @@ def _object_from_source(source: str) -> dict[str, Any]:
                 parse_error = exc
             continue
         if isinstance(decoded, dict):
-            return decoded
+            return decoded, None, None
         if non_object_error is None:
             non_object_error = f"expected a JSON object, got {type(decoded).__name__}"
+    return None, parse_error, non_object_error
+
+def _object_from_source(source: str) -> dict[str, Any]:
+    roots, unterminated_string = _scan_roots(source)
+    found, parse_error, non_object_error = _first_object(roots, source)
+    if found is not None:
+        return found
+    if unterminated_string:
+        # A stray "{" in prose followed by an odd number of prose quotes made
+        # the scanner treat the rest of the reply as one string, hiding any
+        # later complete object. Only in that failed case, rescan without
+        # quote tracking so a balanced object after the prose is still found.
+        retry_roots, _ = _scan_roots(source, track_strings=False)
+        retry_found, retry_error, retry_non_object = _first_object(retry_roots, source)
+        if retry_found is not None:
+            return retry_found
+        if non_object_error is None:
+            non_object_error = retry_non_object
+        if parse_error is None:
+            parse_error = retry_error
 
     if parse_error is not None:
         raise SchemaError(f"could not parse JSON object: {parse_error}") from parse_error
