@@ -699,7 +699,10 @@ def _apply_env(cfg: Config, env: Mapping[str, str]) -> None:
         elif kind == "int":
             text = raw.strip()
             try:
-                if not re.fullmatch(r"[+-]?[0-9][0-9_]*", text):
+                # Underscores are allowed only between digits ("1_000"), the
+                # same rule the bundled TOML parser applies. The old pattern
+                # accepted trailing or doubled underscores ("3_", "1__0").
+                if not re.fullmatch(r"[+-]?[0-9]+(?:_[0-9]+)*", text):
                     raise ValueError
                 value = int(text.replace("_", ""))
             except ValueError as exc:
