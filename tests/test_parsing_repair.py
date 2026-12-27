@@ -395,6 +395,22 @@ def test_planner_max_plan_steps_validated() -> None:
         Planner(ScriptedBackend([]), max_plan_steps=0)
 
 
+def test_surrogate_goal_and_criterion_are_rejected() -> None:
+    bad_text = "Open \ud800 folder"
+    # Planner.create_plan rejects lone surrogates before calling the backend.
+    backend = ScriptedBackend([json.dumps(valid_plan())])
+    with pytest.raises(AgentError, match="surrogate"):
+        Planner(backend).create_plan(bad_text)
+    assert backend.requests == []
+    # A blank/missing goal falls back to default_goal, which is validated too.
+    with pytest.raises(SchemaError, match="surrogate"):
+        parse_plan(json.dumps(valid_plan(goal="")), default_goal=bad_text)
+    # Each success criterion is checked and the failing index is reported.
+    plan = valid_plan(success_criteria=["The demo folder is visible", "Bad \udfff criterion"])
+    with pytest.raises(SchemaError, match=r"success_criteria\[1\] must not contain"):
+        parse_plan(json.dumps(plan))
+
+
 # ---------------------------------------------------------------------------
 # parse_decision and FastPath repair flow
 # ---------------------------------------------------------------------------
