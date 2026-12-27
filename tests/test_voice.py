@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from types import SimpleNamespace
 
 import pytest
@@ -234,3 +235,55 @@ def test_default_recorder_and_transcriber_error_paths(monkeypatch: pytest.Monkey
     )
     with pytest.raises(VoiceError, match="Speech-to-text failed: RuntimeError: model download failed"):
         voice_module._default_transcriber([0.1], 16000, "base")
+
+
+def test_default_voice_backends_missing_or_without_reshape(monkeypatch: pytest.MonkeyPatch) -> None:
+    # A sounddevice module that cannot be imported is reported as a missing dependency.
+    monkeypatch.setitem(sys.modules, "sounddevice", None)
+    with pytest.raises(MissingDependencyError, match="sounddevice is not available"):
+        voice_module._default_recorder(1.0, 16000, None)
+
+    # Recorded frames without a reshape() method are returned untouched.
+    class OpaqueFrames:
+        waited = False
+
+    frames = OpaqueFrames()
+
+    class FakeSoundDevice:
+        @staticmethod
+        def rec(*args, **kwargs):
+            return frames
+
+        @staticmethod
+        def wait():
+            frames.waited = True
+
+    monkeypatch.setitem(sys.modules, "sounddevice", FakeSoundDevice)
+    assert voice_module._default_recorder(0.5, 8000, None) is frames
+    assert frames.waited is True
+
+    # A faster_whisper module that cannot be imported is reported the same way.
+    monkeypatch.setitem(sys.modules, "faster_whisper", None)
+    with pytest.raises(MissingDependencyError, match="faster-whisper is not available"):
+        voice_module._default_transcriber([0.1], 16000, "base")
+
+
+def test_listen_uses_default_transcriber_when_transcriber_is_none(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: dict = {}
+
+    def fake_transcriber(audio, samplerate, whisper_model):
+        seen.update(audio=audio, samplerate=samplerate, whisper_model=whisper_model)
+        return "open the notes app"
+
+    monkeypatch.setattr(voice_module, "_default_transcriber", fake_transcriber)
+    audio = [0.25, 0.5]
+    text = listen(
+        seconds=1.5,
+        whisper_model="tiny",
+        samplerate=16000,
+        recorder=lambda sr, secs: audio,
+        transcriber=None,
+        check_device=False,
+    )
+    assert text == "open the notes app"
+    assert seen == {"audio": audio, "samplerate": 16000, "whisper_model": "tiny"}
