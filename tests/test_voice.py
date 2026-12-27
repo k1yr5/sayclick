@@ -99,6 +99,15 @@ def test_listen_rejects_unknown_segment_type() -> None:
         listen(recorder=lambda sr, secs: [0.0], transcriber=lambda audio, sr, name: 123)
 
 
+@pytest.mark.parametrize("bad_result", [b"hello", bytearray(b"hi"), {"text": "hello"}])
+def test_listen_rejects_bytes_and_bare_mapping_results(bad_result: object) -> None:
+    with pytest.raises(VoiceError, match="unsupported result type"):
+        listen(
+            recorder=lambda sr, secs: [0.0],
+            transcriber=lambda audio, sr, name: bad_result,
+        )
+
+
 def test_listen_wraps_recorder_and_transcriber_errors() -> None:
     def bad_recorder(sr, secs):
         raise RuntimeError("mic unplugged")
