@@ -197,10 +197,14 @@ def is_loopback_url(url: str) -> bool:
     if not isinstance(url, str) or any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in url):
         return False
     try:
-        host = (urlsplit(url).hostname or "").lower().rstrip(".")
+        parts = urlsplit(url)
+        if parts.scheme.lower() not in ("http", "https"):
+            return False
+        host = (parts.hostname or "").lower().rstrip(".")
+        port = parts.port
     except ValueError:
         return False
-    if not host:
+    if not host or (port is not None and not 1 <= port <= 65535):
         return False
     if host == "localhost" or host.endswith(".localhost"):
         return True
