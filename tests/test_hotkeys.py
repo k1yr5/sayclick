@@ -44,6 +44,15 @@ def test_normalize_kill_key_rejects_non_strings(raw: object) -> None:
         normalize_kill_key(raw)  # type: ignore[arg-type]
 
 
+def test_normalize_kill_key_error_includes_original_value_and_all_choices() -> None:
+    with pytest.raises(ValueError) as exc_info:
+        normalize_kill_key("Ctrl+Q")
+    message = str(exc_info.value)
+    assert "'Ctrl+Q'" in message
+    for key in SUPPORTED_KILL_KEYS:
+        assert key in message
+
+
 def test_key_tables_cover_every_supported_kill_key() -> None:
     supported = set(SUPPORTED_KILL_KEYS)
     assert len(SUPPORTED_KILL_KEYS) == len(supported)
