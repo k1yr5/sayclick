@@ -1,4 +1,4 @@
-"""Tests for fast-path decision parsing and FastPath index validation."""
+﻿"""Tests for fast-path decision parsing and FastPath index validation."""
 
 from __future__ import annotations
 
@@ -137,3 +137,46 @@ def test_fastpath_clamps_negative_max_retries_and_sends_the_observation_frame(mo
     assert context["total_steps"] == 1
     assert context["step_index"] == 0
     assert context["step"] == {"intent": "Open the menu", "hint": None}
+
+class _RecordingBackend:
+    fast_model = "fake-vision-model"
+
+    def __init__(self) -> None:
+        self.requests: list[object] = []
+
+    def complete(self, request: object) -> str:
+        self.requests.append(request)
+        return '{"action":"done","reason":"goal already satisfied","step_complete":true}'
+
+def test_decide_finalizing_skips_step_bounds_and_forwards_finalizing_context() -> None:
+    plan = Plan(
+        goal="Open the menu",
+        summary="Open it.",
+        success_criteria=(),
+        steps=(PlanStep(index=0, intent="Open the menu"),),
+    )
+    frame = object()
+    observation = SimpleNamespace(frame=frame, summary="800x600 PNG")
+    backend = _RecordingBackend()
+    runner = FastPath(backend)  # type: ignore[arg-type]
+
+    action = runner.decide(
+        goal="Open the menu",
+        plan=plan,
+        step_index=7,
+        observation=observation,
+        finalizing=True,
+        micro_attempt=3,
+    )
+
+    assert action.kind == "done"
+    assert len(backend.requests) == 1
+    request = backend.requests[0]
+    assert request.image is frame
+    assert request.context["finalizing"] is True
+    assert request.context["step"] is None
+    assert request.context["micro_attempt"] == 3
+    assert request.context["step_index"] == 7
+
+def test_fastpath_clamps_negative_max_retries_to_zero() -> None:
+    assert FastPath(_NoCallBackend(), max_retries=-4).max_retries == 0  # type: ignore[arg-type]
