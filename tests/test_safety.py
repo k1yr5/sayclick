@@ -244,3 +244,28 @@ def test_start_reuses_an_active_pynput_listener_instead_of_leaking_a_second(
     assert _FakeListener.instances[1].started is True
     switch.stop()
     assert all(item.stopped for item in _FakeListener.instances)
+
+
+def test_missing_pynput_key_target_never_starts_a_listener(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class _FakeKey:
+        esc = "KEY_ESC"
+
+    class _UnexpectedListener:
+        def __init__(self, on_press: object) -> None:
+            raise AssertionError("listener must not be created without a matching target key")
+
+    fake_keyboard = SimpleNamespace(Key=_FakeKey, Listener=_UnexpectedListener)
+    fake_pynput = ModuleType("pynput")
+    fake_pynput.keyboard = fake_keyboard  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "pynput", fake_pynput)
+    monkeypatch.setitem(sys.modules, "pynput.keyboard", fake_keyboard)
+    monkeypatch.setattr(safety.importlib.util, "find_spec", lambda name: object())
+    monkeypatch.setattr(safety.sys, "platform", "linux")
+
+    switch = KillSwitch("f1", enabled=True).start()
+
+    assert switch.driver == "interrupt-only"
+    assert switch._listener is None
+    assert switch.poll() is False
