@@ -46,3 +46,14 @@ def test_fallback_array_items_keep_escaped_quotes_and_commas() -> None:
 def test_fallback_multiline_array_skips_blank_and_comment_lines() -> None:
     text = 'x = [\n  "a\\"b",\n\n  # note\n  "c",\n]\n'
     assert parse_toml_text(text, force_fallback=True) == {"x": ['a"b', "c"]}
+
+
+def test_fallback_rejects_duplicate_keys_and_points_at_second_assignment() -> None:
+    text = "a = 1\nb = 2\na = 3\n"
+    with pytest.raises(ConfigError, match=r"^<config>:3: duplicate key a$"):
+        parse_toml_text(text, force_fallback=True)
+
+
+def test_fallback_rejects_inline_tables_with_the_offending_value() -> None:
+    with pytest.raises(ConfigError, match=r"^<config>:1: unsupported TOML value '\{a = 1\}'$"):
+        parse_toml_text("x = {a = 1}\n", force_fallback=True)
