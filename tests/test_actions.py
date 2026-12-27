@@ -234,3 +234,21 @@ def test_describe_action_outputs() -> None:
     long_type = describe_action(Action(kind="type", text="a" * 100))
     assert long_type.endswith('..."')
     assert "\n" not in long_type
+
+
+def test_describe_action_omits_pixel_suffix_when_pixel_is_none() -> None:
+    # Geometric actions can be described before a pixel is resolved; no arrow.
+    assert describe_action(Action(kind="move", x=0.42, y=0.36)) == "move pointer to (0.42, 0.36)"
+    assert describe_action(Action(kind="click", x=0.5, y=0.5)) == "click left at (0.5, 0.5)"
+    assert (
+        describe_action(Action(kind="scroll", x=0.55, y=0.62, direction="down", amount=3))
+        == "scroll down 3 at (0.55, 0.62)"
+    )
+
+
+def test_describe_action_formats_negative_zero_and_whole_numbers() -> None:
+    # -0.0 and 1.0 are valid normalized coordinates and should print as 0 and 1.
+    assert describe_action(Action(kind="move", x=-0.0, y=1.0), (0, 719)) == (
+        "move pointer to (0, 1) -> pixel (0, 719)"
+    )
+    assert describe_action(Action(kind="wait", seconds=2.0)) == "wait 2s"
