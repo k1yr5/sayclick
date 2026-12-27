@@ -101,6 +101,28 @@ def test_trace_writer_open_failure(tmp_path: Path) -> None:
     with pytest.raises(TraceError, match="Could not open trace file"):
         TraceWriter(directory)
 
+def test_trace_writer_write_failure_reports_the_trace_path(tmp_path: Path) -> None:
+    writer = TraceWriter(tmp_path / "trace.jsonl")
+
+    class BrokenHandle:
+        def write(self, _text: str) -> int:
+            raise OSError("disk full")
+
+        def flush(self) -> None:
+            return None
+
+        def close(self) -> None:
+            return None
+
+    real_handle = writer._fh
+    writer._fh = BrokenHandle()  # type: ignore[assignment]
+    try:
+        with pytest.raises(TraceError, match=r"Could not write trace file .*trace\.jsonl: disk full"):
+            writer.write("plan", ok=True)
+    finally:
+        writer._fh = real_handle
+        writer.close()
+
 
 def test_default_trace_path_is_unique_and_uses_timestamp(tmp_path: Path) -> None:
     trace_dir = tmp_path / "new-traces"
