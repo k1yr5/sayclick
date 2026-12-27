@@ -369,6 +369,19 @@ def test_kill_switch_enabled_without_pynput() -> None:
     switch.stop()
 
 
+def test_kill_switch_default_pynput_lookup_falls_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    from sayclick import safety
+
+    monkeypatch.setattr(safety.importlib.util, "find_spec", lambda name: None)
+    switch = KillSwitch("esc", enabled=True)
+    switch.start()
+    expected = "win32-poll" if sys.platform == "win32" else "interrupt-only"
+    assert switch.driver == expected
+    switch.trigger()
+    assert switch.poll() is True
+    switch.stop()
+
+
 def test_kill_switch_rejects_unknown_hotkey() -> None:
     with pytest.raises(ValueError, match="unsupported kill switch hotkey"):
         KillSwitch("ctrl+q")
