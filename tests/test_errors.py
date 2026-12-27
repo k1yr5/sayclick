@@ -61,3 +61,23 @@ def test_every_error_class_is_instantiable_and_caught_as_base_with_message() -> 
 def test_catching_the_base_class_also_catches_subclasses() -> None:
     with pytest.raises(SayClickError):
         raise ModelFormatError("bad json", raw_output="")
+
+
+def test_intermediate_error_classes_catch_their_subclasses_at_runtime() -> None:
+    # The issubclass checks above are static; raising through the intermediate
+    # classes proves the except clauses used by callers actually work.
+    with pytest.raises(BackendError) as auth_exc:
+        raise BackendAuthError("missing API key")
+    assert str(auth_exc.value) == "missing API key"
+    assert auth_exc.value.exit_code == 2
+
+    with pytest.raises(SchemaError) as action_exc:
+        raise ActionValidationError("click.x out of range")
+    assert str(action_exc.value) == "click.x out of range"
+
+    # A sibling branch must not swallow the error.
+    with pytest.raises(BackendAuthError):
+        try:
+            raise BackendAuthError("token rejected")
+        except SchemaError:  # pragma: no cover - would be the bug
+            pytest.fail("SchemaError must not catch a backend auth error")
