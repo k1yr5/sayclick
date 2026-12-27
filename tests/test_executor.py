@@ -381,6 +381,24 @@ def test_kill_switch_default_pynput_lookup_falls_back(monkeypatch: pytest.Monkey
     assert switch.poll() is True
     switch.stop()
 
+def test_kill_switch_pynput_missing_target_key_falls_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+
+    from sayclick import safety
+
+    fake_module = SimpleNamespace(
+        keyboard=SimpleNamespace(Key=SimpleNamespace(f9=object()), Listener=object)
+    )
+    monkeypatch.setitem(sys.modules, "pynput", fake_module)
+    monkeypatch.setattr(safety.importlib.util, "find_spec", lambda name: object())
+
+    switch = KillSwitch("esc", enabled=True)
+    switch.start()
+    expected = "win32-poll" if sys.platform == "win32" else "interrupt-only"
+    assert switch.driver == expected
+    assert switch._listener is None
+    switch.stop()
+
 
 def test_kill_switch_pynput_listener_triggers_only_on_target_key(monkeypatch: pytest.MonkeyPatch) -> None:
     from types import SimpleNamespace
