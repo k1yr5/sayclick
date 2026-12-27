@@ -80,3 +80,33 @@ def test_build_fastpath_user_lists_every_criterion_and_says_when_hint_is_missing
     assert "Micro-action attempt for this step: 2" in prompt
     assert "Previous action result: type: ok" in prompt
     assert "FINAL VERIFICATION" not in prompt
+
+
+def test_build_fastpath_user_serializes_unicode_hint_and_uses_one_based_progress() -> None:
+    hint = SimpleNamespace(spec_dict=lambda: {"action": "type", "text": "café \U0001f680"})
+    plan = Plan(
+        goal="Paste a greeting",
+        summary="Focus the field and type.",
+        success_criteria=("The greeting is in the field",),
+        steps=(
+            PlanStep(index=0, intent="Focus the field", hint=None),
+            PlanStep(index=1, intent="Type the greeting", hint=hint),
+        ),
+    )
+    observation = SimpleNamespace(summary="1024x768 PNG")
+    prompt = build_fastpath_user(
+        goal="Paste a greeting",
+        plan=plan,
+        step_index=1,
+        observation=observation,
+        last_action="click: ok",
+        finalizing=False,
+        micro_attempt=0,
+    )
+    assert 'Current planned step (2 of 2): "Type the greeting"' in prompt
+    assert (
+        'Step hint (suggestion only; trust the screenshot): '
+        '{"action": "type", "text": "café \U0001f680"}'
+    ) in prompt
+    assert "Micro-action attempt for this step: 1" in prompt
+    assert "FINAL VERIFICATION" not in prompt
