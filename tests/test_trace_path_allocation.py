@@ -57,3 +57,32 @@ def test_default_trace_path_gives_up_after_eight_collisions(
     assert len(attempts) == 8
     assert taken.read_text(encoding="utf-8") == "keep me"
     assert [p.name for p in tmp_path.iterdir()] == [taken.name]
+
+
+def test_default_trace_path_creates_missing_nested_directory_and_accepts_str(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    moment = datetime(2026, 12, 27, 9, 15, 0, tzinfo=timezone.utc)
+    monkeypatch.setattr(trace_mod, "secrets", SimpleNamespace(token_hex=lambda nbytes: "abc123"))
+    target = tmp_path / "nested" / "deeper" / "traces"
+
+    chosen = default_trace_path(str(target), now=moment)
+
+    assert target.is_dir()
+    assert chosen == target / "run-20261227-091500-abc123.jsonl"
+    assert not chosen.exists()
+
+
+def test_default_trace_path_reports_unusable_trace_directory(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    blocker = tmp_path / "not-a-dir.txt"
+    blocker.write_text("x", encoding="utf-8")
+    monkeypatch.setattr(trace_mod, "secrets", SimpleNamespace(token_hex=lambda nbytes: "abc123"))
+
+    # A regular file where the trace directory should be cannot be turned into
+    # a directory; the OSError must surface as a clean TraceError instead of a
+    # traceback, wherever the platform reports it.
+    with pytest.raises(TraceError, match="Could not create trace directory") as exc_info:
+        default_trace_path(blocker / "traces")
+    assert str(blocker / "traces") in str(exc_info.value)
