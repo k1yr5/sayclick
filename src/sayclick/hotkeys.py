@@ -39,6 +39,10 @@ _ALIASES = {
     "pg_up": "page_up",
     "pg_dn": "page_down",
     "pg_down": "page_down",
+    # Compact single-word spellings match the key tokens the executor accepts
+    # (parse_key_combo("pageup") / ("pagedown")) and the "scrolllock" alias above.
+    "pageup": "page_up",
+    "pagedown": "page_down",
 }
 
 # Windows virtual-key codes for the ctypes polling kill switch.
