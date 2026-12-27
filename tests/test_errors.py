@@ -50,6 +50,14 @@ def test_model_format_error_keeps_raw_output_and_defaults_to_empty_string() -> N
     assert detailed.exit_code == 2
 
 
+def test_every_error_class_is_instantiable_and_caught_as_base_with_message() -> None:
+    for cls in _error_classes():
+        with pytest.raises(SayClickError) as exc_info:
+            raise cls("boom")
+        assert str(exc_info.value) == "boom", cls.__name__
+        assert exc_info.value.exit_code == 2, cls.__name__
+
+
 def test_catching_the_base_class_also_catches_subclasses() -> None:
     with pytest.raises(SayClickError):
         raise ModelFormatError("bad json", raw_output="")
