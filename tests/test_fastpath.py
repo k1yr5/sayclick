@@ -226,3 +226,43 @@ def test_decide_forwards_step_hint_spec_without_reasoning_metadata() -> None:
     assert context["total_steps"] == 1
     assert context["step_index"] == 0
     assert context["finalizing"] is False
+
+
+def test_decide_selects_the_requested_later_step_from_a_multi_step_plan() -> None:
+    click_hint = Action(kind="click", x=0.5, y=0.25, reason="the menu button", step_complete=True)
+    wait_hint = Action(kind="wait", seconds=2, reason="let the menu animate")
+    plan = Plan(
+        goal="Open settings",
+        summary="Open the menu and wait for it.",
+        success_criteria=("Settings is visible",),
+        steps=(
+            PlanStep(index=0, intent="Open the menu", hint=click_hint),
+            PlanStep(index=1, intent="Wait for the menu to finish opening", hint=wait_hint),
+        ),
+    )
+    observation = SimpleNamespace(frame=None, summary="800x600 PNG")
+    backend = _RecordingBackend()
+    runner = FastPath(backend)  # type: ignore[arg-type]
+
+    runner.decide(
+        goal="Open settings",
+        plan=plan,
+        step_index=1,
+        observation=observation,
+        micro_attempt=2,
+    )
+
+    assert len(backend.requests) == 1
+    context = backend.requests[0].context
+    assert context["total_steps"] == 2
+    assert context["step_index"] == 1
+    assert context["micro_attempt"] == 2
+    assert context["step"] == {
+        "intent": "Wait for the menu to finish opening",
+        "hint": {"action": "wait", "seconds": 2},
+    }
+    # The earlier step's intent and click hint must not leak into step 1.
+    assert "Open the menu" not in str(context["step"])
+    assert "the menu button" not in str(context["step"])
+    # The plan itself stays untouched across decisions.
+    assert plan.steps[1].intent == "Wait for the menu to finish opening"
