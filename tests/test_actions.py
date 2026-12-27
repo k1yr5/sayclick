@@ -7,6 +7,7 @@ import pytest
 from sayclick.actions import (
     EXECUTABLE_ACTIONS,
     FASTPATH_ACTIONS,
+    MAX_FRAME_DIMENSION,
     PLAN_HINT_ACTIONS,
     Action,
     _shorten,
@@ -327,3 +328,16 @@ def test_describe_action_preview_never_exceeds_the_shorten_limit() -> None:
     assert _shorten("abcdef", 0) == ""
     assert _shorten("abcdef", -5) == ""
     assert _shorten("é" * 5, 4) == '..."'
+
+
+def test_resolve_pixel_enforces_the_maximum_frame_dimension_and_accepts_the_boundary() -> None:
+    action = Action(kind="move", x=1.0, y=1.0)
+
+    assert resolve_pixel(action, MAX_FRAME_DIMENSION, MAX_FRAME_DIMENSION) == (
+        MAX_FRAME_DIMENSION - 1,
+        MAX_FRAME_DIMENSION - 1,
+    )
+    with pytest.raises(ActionValidationError, match="frame width is too large"):
+        resolve_pixel(action, MAX_FRAME_DIMENSION + 1, 720)
+    with pytest.raises(ActionValidationError, match="frame height is too large"):
+        resolve_pixel(action, 1280, MAX_FRAME_DIMENSION + 1)
