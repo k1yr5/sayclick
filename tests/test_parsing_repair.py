@@ -529,6 +529,16 @@ def test_fastpath_gives_up_after_retries(observation) -> None:
     assert [req.purpose for req in backend.requests] == ["decide", "repair", "repair"]
 
 
+def test_fastpath_negative_max_retries_is_clamped_to_zero(observation) -> None:
+    plan = parse_plan(json.dumps(valid_plan()))
+    backend = ScriptedBackend(["not json", json.dumps(valid_decision())])
+    fast = FastPath(backend, max_retries=-3)
+    assert fast.max_retries == 0
+    with pytest.raises(ModelFormatError, match="after 1 attempt"):
+        fast.decide(goal="Open", plan=plan, step_index=0, observation=observation)
+    assert [req.purpose for req in backend.requests] == ["decide"]
+
+
 def test_fastpath_rejects_bad_step_index_without_backend_call(observation) -> None:
     plan = parse_plan(json.dumps(valid_plan()))
     backend = ScriptedBackend([])
