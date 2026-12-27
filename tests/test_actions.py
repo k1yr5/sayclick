@@ -252,3 +252,21 @@ def test_describe_action_formats_negative_zero_and_whole_numbers() -> None:
         "move pointer to (0, 1) -> pixel (0, 719)"
     )
     assert describe_action(Action(kind="wait", seconds=2.0)) == "wait 2s"
+
+@pytest.mark.parametrize(
+    ("data", "match"),
+    [
+        ({"action": "key", "key": "ctrl+\x7f", "reason": "hotkey"}, "control characters"),
+        ({"action": "key", "key": "ctrl+\x00", "reason": "hotkey"}, "control characters"),
+        ({"action": "type", "text": "bad \ud800 text", "reason": "typing"}, "invalid Unicode surrogate"),
+        ({"action": "key", "key": "ctrl+\udfff", "reason": "hotkey"}, "invalid Unicode surrogate"),
+        ({"action": "move", "x": 0.5, "y": 0.5, "reason": "oops \ud800"}, "invalid Unicode surrogate"),
+        ({"action": "wait", "seconds": float("nan"), "reason": "pause"}, "seconds must be a number"),
+        ({"action": "wait", "seconds": float("inf"), "reason": "pause"}, "seconds must be a number"),
+    ],
+)
+def test_parse_action_rejects_control_and_non_finite_values(data: dict, match: str) -> None:
+    # DEL (0x7f) and NUL are control characters, lone surrogates cannot be typed or recorded,
+    # and non-finite wait durations must never reach the executor.
+    with pytest.raises(ActionValidationError, match=match):
+        parse_action(data, require_reason=True)
