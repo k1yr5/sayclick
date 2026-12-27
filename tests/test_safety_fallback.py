@@ -172,3 +172,61 @@ def test_kill_switch_uses_interrupt_only_on_non_windows_without_pynput(
     assert switch._listener is None
     assert switch.poll() is False
     assert switch.triggered is False
+
+
+def test_kill_switch_falls_back_when_pynput_lacks_configured_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    created: list[object] = []
+
+    def listener_factory(*, on_press):
+        created.append(on_press)
+        raise AssertionError("listener must not be created when the key is missing")
+
+    fake_key = SimpleNamespace(esc=object())
+    fake_module = SimpleNamespace(keyboard=SimpleNamespace(Key=fake_key, Listener=listener_factory))
+    monkeypatch.setitem(sys.modules, "pynput", fake_module)
+    monkeypatch.setattr(safety.importlib.util, "find_spec", lambda name: object())
+
+    switch = KillSwitch("f12", enabled=True)
+    assert switch.start() is switch
+    expected = "win32-poll" if sys.platform == "win32" else "interrupt-only"
+    assert switch.driver == expected
+    assert switch._listener is None
+    assert created == []
+    assert switch.poll() is False
+
+
+def test_kill_switch_falls_back_when_pynput_import_raises(monkeypatch: pytest.MonkeyPatch) -> None:
+    # A ``None`` entry in sys.modules makes ``from pynput import keyboard`` raise ImportError.
+    monkeypatch.setitem(sys.modules, "pynput", None)
+    monkeypatch.setattr(safety.importlib.util, "find_spec", lambda name: object())
+
+    switch = KillSwitch("esc", enabled=True)
+    assert switch.start() is switch
+    expected = "win32-poll" if sys.platform == "win32" else "interrupt-only"
+    assert switch.driver == expected
+    assert switch._listener is None
+
+
+def test_kill_switch_stop_is_idempotent_and_leaves_listener_cleared() -> None:
+    class CountingListener:
+        def __init__(self) -> None:
+            self.stop_calls = 0
+
+        def stop(self) -> None:
+            self.stop_calls += 1
+
+    listener = CountingListener()
+    switch = KillSwitch("esc")
+    switch._listener = listener
+
+    switch.stop()
+    assert listener.stop_calls == 1
+    assert switch._listener is None
+
+    switch.stop()
+    assert listener.stop_calls == 1
+
+
+def test_kill_switch_rejects_unsupported_hotkey_at_construction() -> None:
+    with pytest.raises(ValueError, match="unsupported kill switch hotkey"):
+        KillSwitch("ctrl+q", enabled=True)
