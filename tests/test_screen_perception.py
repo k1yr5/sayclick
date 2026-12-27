@@ -204,6 +204,40 @@ def test_screen_frame_input_dimensions_and_downscale_summary() -> None:
     assert (plain.input_width, plain.input_height) == (64, 36)
 
 
+def test_summary_flags_downscale_when_only_one_original_axis_is_larger() -> None:
+    wider_source = ScreenFrame(
+        width=640,
+        height=480,
+        image_bytes=b"abcd",
+        media_type="image/png",
+        original_width=1280,
+        original_height=480,
+    )
+    summary = PerceptionAdapter.summarize(wider_source)
+    assert "640x480 PNG" in summary
+    assert "(downscaled from 1280x480" in summary
+
+    same_size = ScreenFrame(
+        width=640,
+        height=480,
+        image_bytes=b"abcd",
+        media_type="image/png",
+        original_width=640,
+        original_height=480,
+    )
+    same_summary = PerceptionAdapter.summarize(same_size)
+    assert "downscaled" not in same_summary
+    assert same_summary.startswith("640x480 PNG (")
+
+
+def test_perception_adapter_rejects_zero_dimension_frame_even_with_image_data() -> None:
+    adapter = PerceptionAdapter()
+    for width, height in [(0, 10), (10, 0), (-4, 10)]:
+        frame = ScreenFrame(width=width, height=height, image_bytes=b"data")
+        with pytest.raises(SchemaError, match="invalid dimensions or empty image"):
+            adapter.adapt(frame)
+
+
 def test_capture_screen_tries_backends_in_order_and_falls_back(monkeypatch) -> None:
     good = make_synthetic_frame(64, 36)
     calls: list[str] = []
