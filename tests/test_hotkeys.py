@@ -67,3 +67,27 @@ def test_key_tables_cover_every_supported_kill_key() -> None:
     assert set(WINDOWS_VK) == supported
     assert set(PYNPUT_KEY_NAMES) == supported
     assert len(set(WINDOWS_VK.values())) == len(WINDOWS_VK)
+
+
+def test_every_supported_key_round_trips_through_uppercase_and_separators() -> None:
+    for key in SUPPORTED_KILL_KEYS:
+        decorated = " _- " + key.upper().replace("_", " - ") + " -_ "
+        assert normalize_kill_key(key) == key
+        assert normalize_kill_key(decorated) == key
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("ESC", "esc"),
+        ("eScApE", "esc"),
+        ("SCROLLLOCK", "scroll_lock"),
+        ("Scroll_Lock", "scroll_lock"),
+        ("PRTSC", "pause"),
+        ("PrTsC", "pause"),
+        ("PGUP", "page_up"),
+        ("PGDN", "page_down"),
+    ],
+)
+def test_alias_lookup_is_case_insensitive(raw: str, expected: str) -> None:
+    assert normalize_kill_key(raw) == expected
