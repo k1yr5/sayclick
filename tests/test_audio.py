@@ -173,3 +173,15 @@ def test_require_audio_input_allows_available_or_inconclusive(monkeypatch: pytes
         audio_module, "detect_audio", lambda: AudioStatus(False, 0, "inconclusive", decisive=False)
     )
     assert require_audio_input().detail == "inconclusive"
+
+
+def test_count_alsa_cards_accepts_tabs_and_ignores_non_card_lines() -> None:
+    text = (
+        "--- no soundcards ---\n"
+        "\t0 [PCH\t]: HDA-Intel - HDA Intel PCH\n"
+        "1 [USB]: USB-Audio - USB Microphone\n"
+        "  2 cards without bracket\n"
+        "card 3 [foo]\n"
+        "  [4] missing number\n"
+    )
+    assert audio_module._count_alsa_cards(text) == 2
