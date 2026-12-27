@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+from sayclick.planner import Plan, PlanStep
 from sayclick.prompts import (
     FASTPATH_SCHEMA_HINT,
     PLANNER_SCHEMA_HINT,
+    build_fastpath_user,
     build_planner_user,
     schema_hint_for,
 )
@@ -36,3 +38,45 @@ def test_schema_hint_for_plan_and_other_purposes() -> None:
     assert schema_hint_for("plan") == PLANNER_SCHEMA_HINT
     for purpose in ("decide", "repair", ""):
         assert schema_hint_for(purpose) == FASTPATH_SCHEMA_HINT
+
+def test_build_fastpath_user_handles_empty_success_criteria() -> None:
+    plan = Plan(goal="Open it", summary="Just open it.", success_criteria=(), steps=())
+    observation = SimpleNamespace(summary="1280x720 JPEG")
+    prompt = build_fastpath_user(
+        goal="Open it",
+        plan=plan,
+        step_index=0,
+        observation=observation,
+        last_action="none (this is the first decision)",
+        finalizing=True,
+        micro_attempt=0,
+    )
+    assert "Success criteria:\n- (none listed; judge from the goal)\n" in prompt
+    assert "All 0 planned milestones have been attempted." in prompt
+    assert "Current planned step: none" in prompt
+    assert "Step hint" not in prompt
+    assert "Micro-action attempt" not in prompt
+
+def test_build_fastpath_user_lists_every_criterion_and_says_when_hint_is_missing() -> None:
+    plan = Plan(
+        goal="Save the note",
+        summary="Type and save it.",
+        success_criteria=("The note is saved", "The editor is clean"),
+        steps=(PlanStep(index=0, intent="Type the note", hint=None),),
+    )
+    observation = SimpleNamespace(summary="800x600 PNG")
+    prompt = build_fastpath_user(
+        goal="Save the note",
+        plan=plan,
+        step_index=0,
+        observation=observation,
+        last_action="type: ok",
+        finalizing=False,
+        micro_attempt=1,
+    )
+    assert "Success criteria:\n- The note is saved\n- The editor is clean\n" in prompt
+    assert 'Current planned step (1 of 1): "Type the note"' in prompt
+    assert "Step hint (suggestion only; trust the screenshot): none" in prompt
+    assert "Micro-action attempt for this step: 2" in prompt
+    assert "Previous action result: type: ok" in prompt
+    assert "FINAL VERIFICATION" not in prompt
