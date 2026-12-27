@@ -281,6 +281,9 @@ def test_base_url_override_precedence(tmp_path: Path) -> None:
         ({"SAYCLICK_FPS": "nan"}, "must be finite"),
         ({"SAYCLICK_MAX_WIDTH": "10"}, "max width must be between"),
         ({"SAYCLICK_MAX_WIDTH": "1.5"}, "must be an integer"),
+        ({"SAYCLICK_MAX_STEPS": "3_"}, "must be an integer"),
+        ({"SAYCLICK_MAX_STEPS": "1__0"}, "must be an integer"),
+        ({"SAYCLICK_MAX_WIDTH": "+_800"}, "must be an integer"),
         ({"SAYCLICK_JPEG_QUALITY": "100"}, "jpeg quality must be between"),
         ({"SAYCLICK_MAX_STEPS": "0"}, "max steps must be between"),
         ({"SAYCLICK_MAX_STEPS": "201"}, "max steps must be between"),
@@ -519,6 +522,12 @@ def test_fallback_parser_parses_config_into_config(tmp_path: Path, monkeypatch: 
     assert cfg.kill_switch == "f9"
     assert cfg.max_steps == 5
     assert cfg.openai_base_url == "http://localhost:9000/v1"
+
+
+def test_env_integer_values_allow_single_digit_separators(tmp_path: Path) -> None:
+    cfg = load_config(env={"SAYCLICK_MAX_STEPS": "1_2", "SAYCLICK_MAX_WIDTH": "8_00"}, cwd=tmp_path)
+    assert cfg.max_steps == 12
+    assert cfg.max_width == 800
 
 
 def test_config_can_be_constructed_manually() -> None:

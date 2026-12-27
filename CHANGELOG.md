@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Integer environment overrides (`SAYCLICK_MAX_STEPS`, `SAYCLICK_MAX_WIDTH`, ...) now reject
+  malformed digit separators such as `3_`, `1__0` or `+1_`, the same way the bundled TOML
+  parser does. The old check accepted any mix of digits and underscores, so `SAYCLICK_MAX_STEPS=3_`
+  was silently read as `3`. Values like `1_2` (underscore between digits) still work.
 - Trace replay now splits trace files on real line breaks only. `str.splitlines()` also
   breaks on U+2028, U+2029 and U+0085, which `TraceWriter` writes raw inside JSON strings
   (`ensure_ascii=False`), so a recorded `type` action or goal containing one of those
