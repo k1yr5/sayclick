@@ -560,6 +560,30 @@ def test_bug9_non_loopback_urls(url: str) -> None:
     assert is_loopback_url(url) is False
 
 
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://localhost.:11434/v1",
+        "http://127.0.0.1./v1",
+        "http://[::ffff:127.0.0.1]:8080/v1",
+    ],
+)
+def test_bug9_loopback_accepts_trailing_dot_and_ipv4_mapped_ipv6(url: str) -> None:
+    assert is_loopback_url(url) is True
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://localhost\t.evil/v1",
+        "http://[::1/v1",
+        "http://127.0.0.1\x00.evil/v1",
+    ],
+)
+def test_bug9_loopback_rejects_control_chars_and_malformed_hosts(url: str) -> None:
+    assert is_loopback_url(url) is False
+
+
 def test_bug9_keyless_openai_not_allowed_for_127_prefix_hostname(tmp_path: Path) -> None:
     cfg = load_config(
         env={"SAYCLICK_BACKEND": "openai", "SAYCLICK_BASE_URL": "http://127.0.0.1.evil.example/v1"},
