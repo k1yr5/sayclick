@@ -73,6 +73,21 @@ def test_kill_switch_poll_ignores_low_bit_and_latches_high_bit(monkeypatch: pyte
     assert calls == [0x1B, 0x1B]
 
 
+def test_kill_switch_disabled_start_ignores_trigger_and_reset_clears_latch() -> None:
+    switch = KillSwitch("esc", enabled=False)
+    assert switch.start() is switch
+    assert switch.driver == "disabled"
+    assert switch.poll() is False
+
+    switch.trigger()
+    assert switch.triggered is True
+    assert switch.poll() is True
+
+    switch.reset()
+    assert switch.triggered is False
+    assert switch.poll() is False
+
+
 def test_kill_switch_stop_ignores_listener_errors() -> None:
     class FailingListener:
         def stop(self) -> None:
