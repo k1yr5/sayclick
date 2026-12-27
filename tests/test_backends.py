@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import base64
+import json
 import socket
+import urllib.error
 
 import pytest
 
@@ -15,6 +17,7 @@ from sayclick.backends import (
     OpenAICompatBackend,
     create_backend,
 )
+from sayclick.backends import http as http_module
 from sayclick.backends.anthropic import messages_endpoint
 from sayclick.backends.base import ChatRequest
 from sayclick.backends.http import HttpClient, _extract_error_message
@@ -568,3 +571,83 @@ def test_factory_anthropic_and_ollama() -> None:
     assert ollama.planner_model == "qwen2.5vl:7b"
     assert ollama.fast_model == "qwen2.5vl:3b"
     assert ollama.api_key is None
+
+
+def _fake_json_response(body: bytes):
+    class FakeResponse:
+        def read(self) -> bytes:
+            return body
+
+        def __enter__(self) -> "FakeResponse":
+            return self
+
+        def __exit__(self, *exc: object) -> bool:
+            return False
+
+    return FakeResponse()
+
+
+def test_http_client_retries_after_network_error_then_succeeds(monkeypatch: pytest.MonkeyPatch) -> None:
+    sleeps: list[float] = []
+    calls: list[str] = []
+    url = "http://127.0.0.1:9/v1/chat/completions"
+    outcomes: list[object] = [
+        urllib.error.URLError("temporary dns blip"),
+        json.dumps(openai_response("recovered")).encode("utf-8"),
+    ]
+
+    def fake_urlopen(request, timeout=None):
+        calls.append(request.full_url)
+        outcome = outcomes.pop(0)
+        if isinstance(outcome, BaseException):
+            raise outcome
+        return _fake_json_response(outcome)
+
+    monkeypatch.setattr(http_module.urllib.request, "urlopen", fake_urlopen)
+    client = HttpClient(timeout_s=5, max_retries=2, backoff_s=0.25, sleeper=sleeps.append)
+
+    result = client.post_json(url, {"a": 1}, backend_label="openai")
+
+    assert result == openai_response("recovered")
+    assert calls == [url, url]
+    assert sleeps == [0.25]
+
+
+def test_http_client_network_error_exhausts_retries_and_reports_attempts(monkeypatch: pytest.MonkeyPatch) -> None:
+    sleeps: list[float] = []
+    attempts: list[str] = []
+    url = "http://127.0.0.1:9/v1/chat/completions"
+
+    def fake_urlopen(request, timeout=None):
+        attempts.append(request.full_url)
+        raise urllib.error.URLError("connection reset")
+
+    monkeypatch.setattr(http_module.urllib.request, "urlopen", fake_urlopen)
+    client = HttpClient(timeout_s=5, max_retries=2, backoff_s=0.25, sleeper=sleeps.append)
+
+    with pytest.raises(BackendError) as exc_info:
+        client.post_json(url, {"a": 1}, backend_label="openai")
+
+    message = str(exc_info.value)
+    assert "request failed after 3 attempt(s): network error: connection reset" in message
+    assert f"(url: {url})" in message
+    assert len(attempts) == 3
+    assert sleeps == [0.25, 0.5]
+
+
+def test_http_client_parses_wide_json_with_escaped_braces_inside_strings(monkeypatch: pytest.MonkeyPatch) -> None:
+    # More than 512 braces/brackets in total force the nesting scanner to run.
+    # The string value is full of escaped quotes, backslashes, and brace
+    # characters that must not be counted as structure.
+    noisy = 'he said \\"hi\\" {not json} [still text] ' * 150
+    payload = {"text": noisy, "items": [{"i": str(i)} for i in range(250)]}
+    raw = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+    assert raw.count(b"{") + raw.count(b"[") > 512
+
+    def fake_urlopen(request, timeout=None):
+        return _fake_json_response(raw)
+
+    monkeypatch.setattr(http_module.urllib.request, "urlopen", fake_urlopen)
+    client = HttpClient(timeout_s=5, max_retries=0, backoff_s=0)
+
+    assert client.post_json("http://127.0.0.1:9/v1/chat/completions", {"a": 1}, backend_label="openai") == payload
