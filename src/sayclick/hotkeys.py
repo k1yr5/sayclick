@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 SUPPORTED_KILL_KEYS: tuple[str, ...] = (
     "esc",
     "f1",
@@ -91,7 +93,7 @@ def normalize_kill_key(value: str) -> str:
 
     if not isinstance(value, str):
         raise ValueError("kill switch hotkey must be a string")
-    key = value.strip().lower().replace("-", "_").replace(" ", "_")
+    key = re.sub(r"[\s_-]+", "_", value.strip().lower()).strip("_")
     key = _ALIASES.get(key, key)
     if key not in SUPPORTED_KILL_KEYS:
         allowed = ", ".join(SUPPORTED_KILL_KEYS)
