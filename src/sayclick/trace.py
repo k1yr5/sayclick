@@ -351,8 +351,12 @@ def load_trace(path: str | Path) -> Trace:
             raise TraceError(f"{trace_path}:{line_no}: recorded action is out of bounds: {exc}") from exc
 
         raw_step = event.get("step_index")
-        if raw_step is not None and (isinstance(raw_step, bool) or not isinstance(raw_step, int)):
-            raise TraceError(f"{trace_path}:{line_no}: step_index must be an integer or null")
+        if raw_step is not None and (
+            isinstance(raw_step, bool) or not isinstance(raw_step, int) or raw_step < 0
+        ):
+            raise TraceError(
+                f"{trace_path}:{line_no}: step_index must be an integer or null; negative values are not valid"
+            )
         raw_status = event.get("status")
         status = raw_status if isinstance(raw_status, str) and raw_status else "unknown"
         detail = event.get("detail")
