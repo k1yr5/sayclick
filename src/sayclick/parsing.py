@@ -136,8 +136,12 @@ def extract_json_object(text: str) -> dict[str, Any]:
 
 def _clip(text: str, limit: int) -> str:
     text = text if isinstance(text, str) else repr(text)
+    if limit <= 0:
+        return ""
     if len(text) <= limit:
         return text
+    if limit <= 3:
+        return text[:limit]
     return text[: limit - 3] + "..."
 
 
