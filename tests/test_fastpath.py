@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from sayclick.actions import Action
 from sayclick.errors import SchemaError
 from sayclick.fastpath import FastPath, parse_decision
 from sayclick.planner import Plan, PlanStep
@@ -198,3 +199,30 @@ def test_fastpath_forwards_custom_max_tokens_in_the_backend_request() -> None:
     assert action.kind == "done"
     assert len(backend.requests) == 1
     assert backend.requests[0].max_tokens == 321
+
+
+def test_decide_forwards_step_hint_spec_without_reasoning_metadata() -> None:
+    hint = Action(kind="click", x=0.5, y=0.25, reason="the menu button", step_complete=True)
+    plan = Plan(
+        goal="Open the menu",
+        summary="Open it.",
+        success_criteria=("Menu is open",),
+        steps=(PlanStep(index=0, intent="Open the menu", hint=hint),),
+    )
+    observation = SimpleNamespace(frame=None, summary="800x600 PNG")
+    backend = _RecordingBackend()
+    runner = FastPath(backend)  # type: ignore[arg-type]
+
+    runner.decide(goal="Open the menu", plan=plan, step_index=0, observation=observation)
+
+    context = backend.requests[0].context
+    # The hint reaches the model as parameters only: reason/step_complete belong
+    # to the planner and must not leak into the fast-path step context.
+    assert context["step"] == {
+        "intent": "Open the menu",
+        "hint": {"action": "click", "x": 0.5, "y": 0.25, "button": "left", "clicks": 1},
+    }
+    assert context["success_criteria"] == ["Menu is open"]
+    assert context["total_steps"] == 1
+    assert context["step_index"] == 0
+    assert context["finalizing"] is False
