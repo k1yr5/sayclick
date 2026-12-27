@@ -192,3 +192,55 @@ def test_stop_swallows_listener_errors_and_clears_the_reference() -> None:
     switch.stop()
 
     assert switch._listener is None
+
+
+def test_start_reuses_an_active_pynput_listener_instead_of_leaking_a_second(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class _FakeKey:
+        esc = "KEY_ESC"
+
+    class _FakeListener:
+        instances: list["_FakeListener"] = []
+
+        def __init__(self, on_press: object) -> None:
+            self.on_press = on_press
+            self.daemon = False
+            self.started = False
+            self.stopped = False
+            _FakeListener.instances.append(self)
+
+        def start(self) -> None:
+            self.started = True
+
+        def stop(self) -> None:
+            self.stopped = True
+
+    fake_keyboard = SimpleNamespace(Key=_FakeKey, Listener=_FakeListener)
+    fake_pynput = ModuleType("pynput")
+    fake_pynput.keyboard = fake_keyboard  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "pynput", fake_pynput)
+    monkeypatch.setitem(sys.modules, "pynput.keyboard", fake_keyboard)
+    monkeypatch.setattr(safety.importlib.util, "find_spec", lambda name: object())
+
+    switch = KillSwitch("esc", enabled=True)
+    first = switch.start()
+    second = switch.start()
+
+    assert first is switch and second is switch
+    assert switch.driver == "pynput-listener"
+    assert len(_FakeListener.instances) == 1
+    listener = _FakeListener.instances[0]
+    assert listener.started is True
+    assert switch._listener is listener
+
+    switch.stop()
+    assert listener.stopped is True
+    assert switch._listener is None
+
+    # After stopping, a fresh start is allowed and creates one new listener.
+    switch.start()
+    assert len(_FakeListener.instances) == 2
+    assert _FakeListener.instances[1].started is True
+    switch.stop()
+    assert all(item.stopped for item in _FakeListener.instances)
