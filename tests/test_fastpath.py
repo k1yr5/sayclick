@@ -266,3 +266,32 @@ def test_decide_selects_the_requested_later_step_from_a_multi_step_plan() -> Non
     assert "the menu button" not in str(context["step"])
     # The plan itself stays untouched across decisions.
     assert plan.steps[1].intent == "Wait for the menu to finish opening"
+
+
+def test_decide_forwards_on_event_sink_to_complete_json(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured: dict[str, object] = {}
+
+    def fake_complete_json(backend: object, **kwargs: object) -> object:
+        captured.update(kwargs)
+        parser = kwargs["parser"]
+        assert callable(parser)
+        return parser('{"action":"wait","seconds":1,"reason":"still loading"}')
+
+    def record_event(kind: str, payload: dict[str, object]) -> None:
+        pass
+
+    monkeypatch.setattr("sayclick.fastpath.complete_json", fake_complete_json)
+    plan = Plan(
+        goal="Open the menu",
+        summary="Open it.",
+        success_criteria=(),
+        steps=(PlanStep(index=0, intent="Open the menu"),),
+    )
+    observation = SimpleNamespace(frame=None, summary="800x600 PNG")
+    runner = FastPath(_NoCallBackend(), on_event=record_event)  # type: ignore[arg-type]
+
+    action = runner.decide(goal="Open the menu", plan=plan, step_index=0, observation=observation)
+
+    assert action.kind == "wait"
+    assert captured["on_event"] is record_event
+    assert captured["label"] == "fast-path"
