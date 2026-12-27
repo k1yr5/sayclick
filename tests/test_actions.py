@@ -270,3 +270,17 @@ def test_parse_action_rejects_control_and_non_finite_values(data: dict, match: s
     # and non-finite wait durations must never reach the executor.
     with pytest.raises(ActionValidationError, match=match):
         parse_action(data, require_reason=True)
+
+
+def test_describe_action_truncates_type_text_on_an_escape_boundary() -> None:
+    # Non-ASCII text is JSON-escaped in the preview; a cut inside a \uXXXX
+    # escape used to print as 'type "\u00e9...\u..."', i.e. broken output.
+    accented = describe_action(Action(kind="type", text="é" * 40))
+    assert accented == 'type "' + "\\u00e9" * 9 + '..."'
+    # The cut falls exactly where a whole escape would start: drop it rather
+    # than leave its leading backslash dangling.
+    near_boundary = describe_action(Action(kind="type", text="a" * 55 + "é"))
+    assert near_boundary == 'type "' + "a" * 55 + '..."'
+    quoted = describe_action(Action(kind="type", text="a" * 55 + '"'))
+    assert quoted == 'type "' + "a" * 55 + '\\""'
+    assert describe_action(Action(kind="type", text="é")) == 'type "\\u00e9"'
