@@ -311,9 +311,27 @@ def test_http_client_encode_error_and_error_message_helpers() -> None:
     assert _extract_error_message(b'{"error": "oops"}') == "oops"
     assert _extract_error_message(b'{"message": "m"}') == "m"
     assert _extract_error_message(b'{"detail": "d"}') == "d"
+    assert _extract_error_message(b'"quoted string error"') == "quoted string error"
     assert _extract_error_message(b"plain error text") == "plain error text"
     long_message = _extract_error_message(("x" * 500).encode())
     assert len(long_message) == 300 and long_message.endswith("...")
+
+
+def test_http_client_rejects_bad_headers_without_echoing_secret_values() -> None:
+    client = HttpClient(max_retries=0)
+    secret = "sk-secret\r\nX-Injected: 1"
+    with pytest.raises(BackendError, match="invalid HTTP header") as excinfo:
+        client.post_json(
+            "http://127.0.0.1:1",
+            {"a": 1},
+            {"Authorization": "Bearer " + secret},
+            backend_label="openai",
+        )
+    assert secret not in str(excinfo.value)
+    assert "sk-secret" not in str(excinfo.value)
+
+    with pytest.raises(BackendError, match="invalid HTTP header"):
+        client.post_json("http://127.0.0.1:1", {"a": 1}, {"X-Café": "ok"}, backend_label="openai")
 
 
 # ---------------------------------------------------------------------------
