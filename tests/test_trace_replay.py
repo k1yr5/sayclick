@@ -385,6 +385,16 @@ def test_load_trace_validation_errors(tmp_path: Path, lines: list[str], match: s
         load_trace(path)
 
 
+def test_load_trace_rejects_excessively_nested_json_lines(tmp_path: Path) -> None:
+    path = tmp_path / "deep.jsonl"
+    path.write_text(
+        json.dumps({"type": "run_start"}) + "\n" + "[" * 600 + "]" * 600 + "\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(TraceError, match=r":2: invalid JSON: nesting is too deep"):
+        load_trace(path)
+
+
 def test_replay_reports_line_numbers_for_later_errors(tmp_path: Path) -> None:
     path = write_jsonl(
         tmp_path / "later.jsonl",
