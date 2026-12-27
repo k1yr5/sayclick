@@ -98,3 +98,64 @@ def test_kill_switch_stop_ignores_listener_errors() -> None:
 
     switch.stop()
     assert switch._listener is None
+
+def test_kill_switch_context_manager_starts_listener_and_stops_it_on_exit(monkeypatch: pytest.MonkeyPatch) -> None:
+    class RecordingListener:
+        instances: list["RecordingListener"] = []
+
+        def __init__(self, on_press):
+            self.on_press = on_press
+            self.daemon = False
+            self.started = False
+            self.stopped = False
+            RecordingListener.instances.append(self)
+
+        def start(self) -> None:
+            self.started = True
+
+        def stop(self) -> None:
+            self.stopped = True
+
+    esc_key = object()
+    fake_key = SimpleNamespace(esc=esc_key)
+    fake_module = SimpleNamespace(
+        keyboard=SimpleNamespace(Key=fake_key, Listener=lambda *, on_press: RecordingListener(on_press))
+    )
+    monkeypatch.setitem(sys.modules, "pynput", fake_module)
+    monkeypatch.setattr(safety.importlib.util, "find_spec", lambda name: object())
+
+    switch = KillSwitch("esc", enabled=True)
+    with switch as entered:
+        assert entered is switch
+        assert switch.driver == "pynput-listener"
+        listener = RecordingListener.instances[0]
+        assert listener.started is True
+        assert listener.daemon is True
+        assert switch.poll() is False
+
+        listener.on_press(object())
+        assert switch.triggered is False
+        listener.on_press(esc_key)
+        assert switch.triggered is True
+
+    assert listener.stopped is True
+    assert switch._listener is None
+
+def test_kill_switch_poll_returns_false_for_enabled_non_polling_driver() -> None:
+    switch = KillSwitch("esc", enabled=True, prefer_pynput=False)
+    switch.driver = "interrupt-only"
+    switch._vk = 0x1B
+
+    assert switch.poll() is False
+    assert switch.triggered is False
+
+def test_kill_switch_disabled_start_never_probes_pynput(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail_if_probed(name: str) -> object:
+        raise AssertionError("find_spec should not be called when the kill switch is disabled")
+
+    monkeypatch.setattr(safety.importlib.util, "find_spec", fail_if_probed)
+
+    switch = KillSwitch("esc", enabled=False)
+    assert switch.start() is switch
+    assert switch.driver == "disabled"
+    assert switch._listener is None
