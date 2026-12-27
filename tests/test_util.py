@@ -1,0 +1,24 @@
+"""Tests for shared util helpers."""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+
+from sayclick.util import contains_surrogate, utc_now_iso
+
+
+def test_contains_surrogate_detects_lone_utf16_surrogates() -> None:
+    assert contains_surrogate("\ud800") is True
+    assert contains_surrogate("prefix\udfff suffix") is True
+    assert contains_surrogate("") is False
+    assert contains_surrogate("plain ascii") is False
+    assert contains_surrogate("emoji \U0001f680 and unicode \u00e9") is False
+
+
+def test_utc_now_iso_is_parseable_utc_with_millisecond_utc_designator() -> None:
+    stamp = utc_now_iso()
+    assert stamp.endswith("Z")
+    parsed = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+    assert parsed.tzinfo is not None
+    assert parsed.utcoffset() == timedelta(0)
+    assert abs((datetime.now(timezone.utc) - parsed).total_seconds()) < 5
