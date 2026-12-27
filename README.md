@@ -101,7 +101,7 @@ hackable, **any-model, dry-run-first** agent built for this moment:
 You need Python 3.10 or newer. No API key, no display, no microphone, no mouse movement.
 
 ```bash
-git clone <your-fork-url> sayclick
+git clone https://github.com/k1yr5/sayclick.git sayclick
 cd sayclick
 python -m pip install -e .
 
