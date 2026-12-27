@@ -80,6 +80,8 @@ def encode_png_rgb(width: int, height: int, rgb: bytes | bytearray | memoryview)
     if width <= 0 or height <= 0:
         raise ValueError("PNG dimensions must be positive")
     view = memoryview(rgb)
+    if view.format != "B" or view.ndim != 1 or not view.c_contiguous:
+        view = memoryview(view.tobytes())
     if view.nbytes != width * height * 3:
         raise ValueError(f"expected {width * height * 3} RGB bytes, got {view.nbytes}")
     row_bytes = width * 3
@@ -104,6 +106,8 @@ def downscale_rgb(
     if width <= 0 or height <= 0 or max_width <= 0:
         raise ValueError("dimensions and max_width must be positive")
     view = memoryview(rgb)
+    if view.format != "B" or view.ndim != 1 or not view.c_contiguous:
+        view = memoryview(view.tobytes())
     if view.nbytes != width * height * 3:
         raise ValueError("RGB buffer size does not match dimensions")
     if width <= max_width:
@@ -448,6 +452,8 @@ def capture_screen(
 
     if isinstance(max_width, bool) or not isinstance(max_width, int) or max_width <= 0:
         raise ScreenUnavailableError("max_width must be a positive integer")
+    if isinstance(jpeg_quality, bool) or not isinstance(jpeg_quality, int) or not (1 <= jpeg_quality <= 100):
+        raise ScreenUnavailableError("jpeg_quality must be an integer between 1 and 100")
     if backends is None:
         candidates = ["pillow"] + (["gdi"] if sys.platform == "win32" else [])
     else:
