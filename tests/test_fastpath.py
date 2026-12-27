@@ -103,3 +103,37 @@ def test_decide_finalizing_skips_step_range_validation(monkeypatch: pytest.Monke
     assert context["finalizing"] is True
     assert context["step"] is None
     assert "FINAL VERIFICATION" in str(captured["user"])
+
+
+def test_fastpath_clamps_negative_max_retries_and_sends_the_observation_frame(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured: dict[str, object] = {}
+
+    def fake_complete_json(backend: object, **kwargs: object) -> object:
+        captured.update(kwargs)
+        parser = kwargs["parser"]
+        assert callable(parser)
+        return parser('{"action":"wait","seconds":1,"reason":"still loading","step_complete":false}')
+
+    monkeypatch.setattr("sayclick.fastpath.complete_json", fake_complete_json)
+    plan = Plan(
+        goal="Open the menu",
+        summary="Open it.",
+        success_criteria=(),
+        steps=(PlanStep(index=0, intent="Open the menu"),),
+    )
+    observation = SimpleNamespace(frame="BASE64FRAME", summary="800x600 PNG")
+    runner = FastPath(_NoCallBackend(), max_retries=-3)  # type: ignore[arg-type]
+
+    assert runner.max_retries == 0
+    action = runner.decide(goal="Open the menu", plan=plan, step_index=0, observation=observation)
+
+    assert action.kind == "wait"
+    assert captured["max_retries"] == 0
+    assert captured["model"] == "fake-vision-model"
+    assert captured["image"] == "BASE64FRAME"
+    assert captured["purpose"] == "decide"
+    context = captured["context"]
+    assert isinstance(context, dict)
+    assert context["total_steps"] == 1
+    assert context["step_index"] == 0
+    assert context["step"] == {"intent": "Open the menu", "hint": None}
