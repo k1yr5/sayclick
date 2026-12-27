@@ -50,6 +50,16 @@ def test_model_format_error_keeps_raw_output_and_defaults_to_empty_string() -> N
     assert detailed.exit_code == 2
 
 
+def test_model_format_error_keeps_raw_output_when_pickled() -> None:
+    import pickle
+
+    original = ModelFormatError("planner gave up", raw_output="{not json")
+    restored = pickle.loads(pickle.dumps(original))
+    assert str(restored) == "planner gave up"
+    assert restored.raw_output == "{not json"
+    assert restored.exit_code == 2
+
+
 def test_every_error_class_is_instantiable_and_caught_as_base_with_message() -> None:
     for cls in _error_classes():
         with pytest.raises(SayClickError) as exc_info:

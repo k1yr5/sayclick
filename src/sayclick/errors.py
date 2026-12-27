@@ -40,6 +40,9 @@ class ModelFormatError(SayClickError):
         super().__init__(message)
         self.raw_output = raw_output
 
+    def __reduce__(self) -> tuple[type[ModelFormatError], tuple[str, str]]:
+        return (type(self), (str(self), self.raw_output))
+
 
 class ScreenUnavailableError(SayClickError):
     """No screen frame could be captured."""
