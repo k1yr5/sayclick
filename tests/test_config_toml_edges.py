@@ -36,3 +36,13 @@ def test_fallback_error_includes_source_and_line_number() -> None:
 def test_fallback_rejects_unterminated_string_continuing_a_multiline_array(text: str) -> None:
     with pytest.raises(ConfigError, match=r"^<config>:1: invalid string \(unterminated string\)$"):
         parse_toml_text(text, force_fallback=True)
+
+
+def test_fallback_array_items_keep_escaped_quotes_and_commas() -> None:
+    text = 'x = ["a\\"b, c", \'d, e\', "f"]\n'
+    assert parse_toml_text(text, force_fallback=True) == {"x": ['a"b, c', "d, e", "f"]}
+
+
+def test_fallback_multiline_array_skips_blank_and_comment_lines() -> None:
+    text = 'x = [\n  "a\\"b",\n\n  # note\n  "c",\n]\n'
+    assert parse_toml_text(text, force_fallback=True) == {"x": ['a"b', "c"]}
