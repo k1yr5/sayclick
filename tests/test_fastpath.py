@@ -180,3 +180,21 @@ def test_decide_finalizing_skips_step_bounds_and_forwards_finalizing_context() -
 
 def test_fastpath_clamps_negative_max_retries_to_zero() -> None:
     assert FastPath(_NoCallBackend(), max_retries=-4).max_retries == 0  # type: ignore[arg-type]
+
+
+def test_fastpath_forwards_custom_max_tokens_in_the_backend_request() -> None:
+    plan = Plan(
+        goal="Open the menu",
+        summary="Open it.",
+        success_criteria=(),
+        steps=(PlanStep(index=0, intent="Open the menu"),),
+    )
+    observation = SimpleNamespace(frame=None, summary="800x600 PNG")
+    backend = _RecordingBackend()
+    runner = FastPath(backend, max_tokens=321)  # type: ignore[arg-type]
+
+    action = runner.decide(goal="Open the menu", plan=plan, step_index=0, observation=observation)
+
+    assert action.kind == "done"
+    assert len(backend.requests) == 1
+    assert backend.requests[0].max_tokens == 321
