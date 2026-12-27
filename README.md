@@ -548,10 +548,10 @@ implemented and tested.
 
 ## Related
 
-From the same open-source build crew:
+Two sibling tools from the same small, self-hosted toolkit:
 
-- **[fleetdeck](https://github.com/k1yr5/fleetdeck)** — sibling project in the fleet.
-- **[pocketagent](https://github.com/k1yr5/pocketagent)** — sibling project in the fleet.
+- **[fleetdeck](https://github.com/k1yr5/fleetdeck)** — runs several coding-agent CLIs in parallel git worktrees, compares the results live and merges the winner.
+- **[pocketagent](https://github.com/k1yr5/pocketagent)** — a tiny self-hosted server that puts Claude Code, Codex, OpenCode, Gemini CLI or any CLI agent on your phone over LAN or Tailscale.
 
 ## Star sayclick
 
