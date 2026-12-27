@@ -116,8 +116,8 @@ class HttpClient:
         attempts = self.max_retries + 1
         last_error = "unknown error"
         for attempt in range(attempts):
-            request = urllib.request.Request(url, data=body, headers=request_headers, method="POST")
             try:
+                request = urllib.request.Request(url, data=body, headers=request_headers, method="POST")
                 with urllib.request.urlopen(request, timeout=self.timeout_s) as response:
                     raw = response.read()
             except urllib.error.HTTPError as exc:

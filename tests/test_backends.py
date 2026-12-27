@@ -302,6 +302,15 @@ def test_http_client_connection_refused_is_clean() -> None:
         client.post_json(f"http://127.0.0.1:{port}/v1/chat/completions", {"a": 1}, backend_label="openai")
 
 
+@pytest.mark.parametrize("url", ["not-a-url", "localhost:11434/v1", "http://[bad"])
+def test_http_client_malformed_urls_are_clean_backend_errors(url: str) -> None:
+    # Request construction itself raises ValueError for these; it must be
+    # reported like any other invalid request, not leak as a raw ValueError.
+    client = HttpClient(max_retries=0)
+    with pytest.raises(BackendError, match="network error"):
+        client.post_json(url, {"a": 1}, backend_label="openai")
+
+
 def test_http_client_encode_error_and_error_message_helpers() -> None:
     client = HttpClient(max_retries=0)
     with pytest.raises(BackendError, match="Could not encode request for openai"):
