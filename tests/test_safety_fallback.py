@@ -230,3 +230,24 @@ def test_kill_switch_stop_is_idempotent_and_leaves_listener_cleared() -> None:
 def test_kill_switch_rejects_unsupported_hotkey_at_construction() -> None:
     with pytest.raises(ValueError, match="unsupported kill switch hotkey"):
         KillSwitch("ctrl+q", enabled=True)
+
+
+def test_kill_switch_poll_skips_windows_query_when_no_vk_is_mapped(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[int] = []
+
+    def query(vk: int) -> int:
+        calls.append(vk)
+        return 0x8000
+
+    fake_windll = SimpleNamespace(user32=SimpleNamespace(GetAsyncKeyState=query))
+    monkeypatch.setattr(safety.ctypes, "windll", fake_windll, raising=False)
+
+    switch = KillSwitch("esc", enabled=True, prefer_pynput=False)
+    switch.driver = "win32-poll"
+    switch._vk = None
+
+    assert switch.poll() is False
+    assert switch.triggered is False
+    assert calls == []
