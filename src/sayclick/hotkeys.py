@@ -34,6 +34,11 @@ _ALIASES = {
     "prtsc": "pause",
     "pgup": "page_up",
     "pgdn": "page_down",
+    # Aliases are looked up after separators become underscores, so the
+    # hyphen/space spellings of the short aliases need their own entries.
+    "pg_up": "page_up",
+    "pg_dn": "page_down",
+    "pg_down": "page_down",
 }
 
 # Windows virtual-key codes for the ctypes polling kill switch.

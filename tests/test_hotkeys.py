@@ -87,6 +87,11 @@ def test_every_supported_key_round_trips_through_uppercase_and_separators() -> N
         ("PrTsC", "pause"),
         ("PGUP", "page_up"),
         ("PGDN", "page_down"),
+        ("pg-up", "page_up"),
+        ("pg up", "page_up"),
+        ("PG_UP", "page_up"),
+        ("pg-dn", "page_down"),
+        ("Pg Down", "page_down"),
     ],
 )
 def test_alias_lookup_is_case_insensitive(raw: str, expected: str) -> None:
