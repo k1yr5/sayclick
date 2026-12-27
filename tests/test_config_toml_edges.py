@@ -25,3 +25,14 @@ def test_fallback_rejects_malformed_scalars_and_arrays(text: str, match: str) ->
 def test_fallback_error_includes_source_and_line_number() -> None:
     with pytest.raises(ConfigError, match=r"^sample\.toml:1: float must be finite$"):
         parse_toml_text("x = 1e999\n", source="sample.toml", force_fallback=True)
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        'x = [\n  "ok",\n  "oops\n',
+        "x = [\n  'ok',\n  'still open]\n",
+    ],
+)
+def test_fallback_rejects_unterminated_string_continuing_a_multiline_array(text: str) -> None:
+    with pytest.raises(ConfigError, match=r"^<config>:1: invalid string \(unterminated string\)$"):
+        parse_toml_text(text, force_fallback=True)
