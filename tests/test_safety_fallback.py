@@ -251,3 +251,25 @@ def test_kill_switch_poll_skips_windows_query_when_no_vk_is_mapped(
     assert switch.poll() is False
     assert switch.triggered is False
     assert calls == []
+
+
+def test_kill_switch_reset_clears_win32_latch_and_polls_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[int] = []
+
+    def query(vk: int) -> int:
+        calls.append(vk)
+        return 0x8000
+
+    fake_windll = SimpleNamespace(user32=SimpleNamespace(GetAsyncKeyState=query))
+    monkeypatch.setattr(safety.ctypes, "windll", fake_windll, raising=False)
+
+    switch = KillSwitch("esc", enabled=True, prefer_pynput=False)
+    switch.driver = "win32-poll"
+    switch._vk = 0x1B
+
+    assert switch.poll() is True
+    assert switch.triggered is True
+    switch.reset()
+    assert switch.triggered is False
+    assert switch.poll() is True
+    assert calls == [0x1B, 0x1B]
