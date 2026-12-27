@@ -159,3 +159,16 @@ def test_kill_switch_disabled_start_never_probes_pynput(monkeypatch: pytest.Monk
     assert switch.start() is switch
     assert switch.driver == "disabled"
     assert switch._listener is None
+
+
+def test_kill_switch_uses_interrupt_only_on_non_windows_without_pynput(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(safety.sys, "platform", "linux")
+
+    switch = KillSwitch("f12", enabled=True, prefer_pynput=False)
+    assert switch.start() is switch
+    assert switch.driver == "interrupt-only"
+    assert switch._listener is None
+    assert switch.poll() is False
+    assert switch.triggered is False
