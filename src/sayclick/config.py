@@ -502,6 +502,8 @@ def _parse_toml_scalar(raw: str, source: str, lineno: int, _depth: int = 0) -> A
         return value[1:-1]
     if value.startswith("["):
         if not value.endswith("]"):
+            if _array_closes_before_end(value):
+                raise ConfigError(f"{source}:{lineno}: unexpected text after array: {value!r}")
             raise ConfigError(f"{source}:{lineno}: unterminated array")
         inner = value[1:-1].strip()
         if not inner:
@@ -563,6 +565,42 @@ def _toml_array_state(text: str) -> tuple[int, bool]:
         elif ch == "]":
             depth -= 1
     return depth, in_single or in_double
+
+
+def _array_closes_before_end(value: str) -> bool:
+    """True when an array value closes and non-blank text follows the ``]``.
+
+    Mirrors ``_toml_array_state``: brackets inside quoted strings are ignored.
+    Lets the parser report trailing junk as such instead of calling it an
+    unterminated array.
+    """
+
+    depth = 0
+    in_single = False
+    in_double = False
+    escaped = False
+    for index, ch in enumerate(value):
+        if in_double:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_double = False
+        elif in_single:
+            if ch == "'":
+                in_single = False
+        elif ch == '"':
+            in_double = True
+        elif ch == "'":
+            in_single = True
+        elif ch == "[":
+            depth += 1
+        elif ch == "]":
+            depth -= 1
+            if depth == 0:
+                return bool(value[index + 1 :].strip())
+    return False
 
 
 def fallback_parse_toml(text: str, source: str = "<config>") -> dict[str, Any]:

@@ -57,3 +57,25 @@ def test_fallback_rejects_duplicate_keys_and_points_at_second_assignment() -> No
 def test_fallback_rejects_inline_tables_with_the_offending_value() -> None:
     with pytest.raises(ConfigError, match=r"^<config>:1: unsupported TOML value '\{a = 1\}'$"):
         parse_toml_text("x = {a = 1}\n", force_fallback=True)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "x = [1, 2] junk\n",
+        'x = ["a]b"] trailing\n',
+        "x = [[1, 2], [3]] and more\n",
+    ],
+)
+def test_fallback_reports_trailing_text_after_a_closed_array(text: str) -> None:
+    # The bracket is closed; the old message called this an unterminated array.
+    with pytest.raises(ConfigError, match=r"^<config>:1: unexpected text after array: "):
+        parse_toml_text(text, force_fallback=True)
+
+
+def test_fallback_still_reports_unterminated_arrays_and_ignores_brackets_in_strings() -> None:
+    with pytest.raises(ConfigError, match=r"^<config>:1: unterminated array$"):
+        parse_toml_text("x = [1, [2, 3]\n", force_fallback=True)
+    # The ] inside the string does not close the array, so this is still open.
+    with pytest.raises(ConfigError, match=r"^<config>:1: unterminated array$"):
+        parse_toml_text('x = ["a]b"\n', force_fallback=True)
