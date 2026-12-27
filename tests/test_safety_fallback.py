@@ -49,6 +49,30 @@ def test_kill_switch_poll_returns_false_when_key_query_fails(monkeypatch: pytest
     assert switch.triggered is False
 
 
+def test_kill_switch_poll_ignores_low_bit_and_latches_high_bit(monkeypatch: pytest.MonkeyPatch) -> None:
+    states = [0x0001, 0x8000, 0x0000]
+    calls: list[int] = []
+
+    def query(vk: int) -> int:
+        calls.append(vk)
+        return states.pop(0)
+
+    fake_windll = SimpleNamespace(user32=SimpleNamespace(GetAsyncKeyState=query))
+    monkeypatch.setattr(safety.ctypes, "windll", fake_windll, raising=False)
+
+    switch = KillSwitch("esc", enabled=True, prefer_pynput=False)
+    switch.driver = "win32-poll"
+    switch._vk = 0x1B
+
+    assert switch.poll() is False
+    assert switch.triggered is False
+    assert switch.poll() is True
+    assert switch.triggered is True
+    assert switch.poll() is True
+    assert switch.poll() is True
+    assert calls == [0x1B, 0x1B]
+
+
 def test_kill_switch_stop_ignores_listener_errors() -> None:
     class FailingListener:
         def stop(self) -> None:
