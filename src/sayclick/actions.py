@@ -320,9 +320,22 @@ def _fmt_seconds(value: float) -> str:
 
 def _shorten(text: str, limit: int = 60) -> str:
     preview = json.dumps(text, ensure_ascii=True)
-    if len(preview) > limit:
-        preview = preview[: limit - 3] + '..."'
-    return preview
+    if len(preview) <= limit:
+        return preview
+    # Stop on an escape boundary: an arbitrary slice can leave a dangling
+    # backslash or half of a \uXXXX escape, so non-ASCII text near the cut
+    # showed up as e.g. "caf\u00...".
+    end = limit - 3
+    cut = 0
+    while cut < end:
+        if preview[cut] == "\\":
+            step = 6 if preview.startswith("\\u", cut) else 2
+            if cut + step > end:
+                break
+            cut += step
+        else:
+            cut += 1
+    return preview[:cut] + '..."'
 
 
 def _pixel_suffix(pixel: Optional[tuple[int, int]]) -> str:
