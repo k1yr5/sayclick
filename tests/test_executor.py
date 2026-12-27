@@ -382,6 +382,50 @@ def test_kill_switch_default_pynput_lookup_falls_back(monkeypatch: pytest.Monkey
     switch.stop()
 
 
+def test_kill_switch_pynput_listener_triggers_only_on_target_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+
+    from sayclick import safety
+
+    class FakeListener:
+        def __init__(self, on_press):
+            self.on_press = on_press
+            self.daemon = False
+            self.started = False
+            self.stopped = False
+
+        def start(self) -> None:
+            self.started = True
+
+        def stop(self) -> None:
+            self.stopped = True
+
+    fake_key = SimpleNamespace(esc=object(), f9=object())
+
+    def listener_factory(*, on_press):
+        return FakeListener(on_press)
+
+    fake_module = SimpleNamespace(
+        keyboard=SimpleNamespace(Key=fake_key, Listener=listener_factory)
+    )
+    monkeypatch.setitem(sys.modules, "pynput", fake_module)
+    monkeypatch.setattr(safety.importlib.util, "find_spec", lambda name: object())
+
+    switch = KillSwitch("esc", enabled=True)
+    assert switch.start() is switch
+    assert switch.driver == "pynput-listener"
+    listener = switch._listener
+    assert isinstance(listener, FakeListener)
+    assert listener.started is True and listener.daemon is True
+    listener.on_press(object())
+    assert switch.poll() is False
+    listener.on_press(fake_key.esc)
+    assert switch.triggered is True and switch.poll() is True
+    switch.stop()
+    assert listener.stopped is True
+    assert switch._listener is None
+
+
 def test_kill_switch_rejects_unknown_hotkey() -> None:
     with pytest.raises(ValueError, match="unsupported kill switch hotkey"):
         KillSwitch("ctrl+q")
