@@ -162,6 +162,16 @@ def test_reason_and_step_complete_validation(data: dict, match: str) -> None:
         parse_action(data, require_reason=True)
 
 
+def test_parse_action_preserves_type_whitespace_but_trims_key_names() -> None:
+    # Typing spaces/newlines is meaningful text, so only the empty string is rejected.
+    typed = parse_action({"action": "type", "text": " \t\n "})
+    assert typed.text == " \t\n "
+    multiline = parse_action({"action": "type", "text": "  line one\nline two  "})
+    assert multiline.text == "  line one\nline two  "
+    # Key names, by contrast, ignore surrounding spaces because they are tokens.
+    key = parse_action({"action": "key", "key": "  ctrl+shift+t  "})
+    assert key.key == "ctrl+shift+t"
+
 def test_parse_action_boundaries_are_inclusive() -> None:
     low = parse_action({"action": "click", "x": 0.0, "y": 0.0, "clicks": 1})
     high = parse_action({"action": "click", "x": 1.0, "y": 1.0, "clicks": 3})
