@@ -185,3 +185,14 @@ def test_count_alsa_cards_accepts_tabs_and_ignores_non_card_lines() -> None:
         "  [4] missing number\n"
     )
     assert audio_module._count_alsa_cards(text) == 2
+
+def test_count_alsa_cards_handles_multi_digit_and_zero_padded_card_indexes() -> None:
+    # Real /proc/asound/cards lines keep a fixed-width "%2i [" index field, so a
+    # machine with ten or more cards legitimately emits two-digit indexes.
+    text = (
+        " 0 [PCH            ]: HDA-Intel - HDA Intel PCH\n"
+        " 1 [USB            ]: USB-Audio - USB Microphone\n"
+        "10 [NVidia         ]: HDA-Intel - HDA NVidia\n"
+        "99 [Loopback       ]: Loopback - Loopback\n"
+    )
+    assert audio_module._count_alsa_cards(text) == 4
