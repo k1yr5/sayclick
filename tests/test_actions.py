@@ -138,6 +138,14 @@ def test_parse_action_rejects_non_object() -> None:
             parse_action(bad)
 
 
+def test_parse_action_rejects_oversized_integer_that_cannot_become_a_finite_float() -> None:
+    huge = 10**400
+    with pytest.raises(ActionValidationError, match=r"move\.x must be a finite number"):
+        parse_action({"action": "move", "x": huge, "y": 0.5})
+    with pytest.raises(ActionValidationError, match=r"wait\.seconds must be a number"):
+        parse_action({"action": "wait", "seconds": huge})
+
+
 @pytest.mark.parametrize(
     ("data", "match"),
     [
