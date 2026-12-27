@@ -144,6 +144,22 @@ def test_listen_validates_duration_before_any_side_effect(seconds) -> None:
     assert called == []
 
 
+@pytest.mark.parametrize("seconds", [0.5, 5, 60, 60.0])
+def test_listen_accepts_inclusive_duration_boundaries(seconds) -> None:
+    seen: list[tuple[int, float]] = []
+
+    def recorder(sr, secs):
+        seen.append((sr, secs))
+        return [0.0]
+
+    result = listen(
+        seconds=seconds,
+        recorder=recorder,
+        transcriber=lambda a, s, n: "open notes",
+    )
+    assert result == "open notes"
+    assert seen == [(16000, float(seconds))]
+
 def test_listen_validates_samplerate_and_model_name() -> None:
     recorder = lambda sr, secs: [0.0]
     with pytest.raises(VoiceError, match="samplerate must be a positive integer"):
