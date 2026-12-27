@@ -53,3 +53,9 @@ def test_pillow_jpeg_encode_failure_is_reported(monkeypatch: pytest.MonkeyPatch)
         ScreenUnavailableError, match=r"^JPEG encoding failed: ValueError: cannot write JPEG$"
     ):
         screen_module._capture_pillow(max_width=640, jpeg_quality=60)
+
+
+@pytest.mark.parametrize("quality", [0, -1, 101, True, 70.5, "70"])
+def test_capture_screen_rejects_invalid_jpeg_quality_before_any_backend(quality: Any) -> None:
+    with pytest.raises(ScreenUnavailableError, match=r"^jpeg_quality must be an integer between 1 and 100$"):
+        screen_module.capture_screen(max_width=640, jpeg_quality=quality, backends=[])  # type: ignore[arg-type]

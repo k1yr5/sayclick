@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import struct
 import zlib
+from array import array
 
 import pytest
 
@@ -110,6 +111,26 @@ def test_downscale_preserves_aspect_and_minimum_height() -> None:
     # very wide image still has height >= 1
     width, height, _ = downscale_rgb(b"\x00" * (100 * 1 * 3), 100, 1, max_width=10)
     assert (width, height) == (10, 1)
+
+
+def test_typed_memoryview_pixels_are_processed_as_bytes() -> None:
+    pixels = bytes([0, 0, 0, 10, 20, 30, 40, 50, 60, 70, 80, 90])
+    words = array("H", [pixels[i] | (pixels[i + 1] << 8) for i in range(0, len(pixels), 2)])
+    typed = memoryview(words)
+    assert typed.format == "H" and typed.nbytes == len(pixels)
+
+    png = encode_png_rgb(2, 2, typed)
+    width, height, _chunks, rows = decode_png(png)
+    assert (width, height) == (2, 2)
+    assert [row for _kind, row in rows] == [pixels[:6], pixels[6:]]
+
+    # No-upscale path returns a full byte copy, and downscaling addresses bytes.
+    width, height, same = downscale_rgb(typed, 2, 2, 2)
+    assert (width, height) == (2, 2)
+    assert bytes(same) == pixels
+    width, height, small = downscale_rgb(typed, 2, 2, 1)
+    assert (width, height) == (1, 1)
+    assert bytes(small) == bytes([0, 0, 0])
 
 
 def test_downscale_rejects_invalid_inputs() -> None:
