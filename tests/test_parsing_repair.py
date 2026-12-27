@@ -82,6 +82,18 @@ def test_extract_falls_back_to_full_text_when_fenced_block_is_not_the_object() -
     assert extract_json_object(retry)["reason"] == "fixed"
 
 
+def test_extract_handles_missing_newline_missing_close_and_empty_fences() -> None:
+    # A single-line fence with no newline is not treated as a fenced block.
+    assert extract_json_object('```{"a": 1}```') == {"a": 1}
+    # An opening fence with no closing fence falls back to the whole reply.
+    assert extract_json_object('```json\n{"a": 1}') == {"a": 1}
+    # Empty or whitespace-only fenced blocks contain no object at all.
+    with pytest.raises(SchemaError, match="no JSON object found"):
+        extract_json_object("```\n```")
+    with pytest.raises(SchemaError, match="no JSON object found"):
+        extract_json_object("```json\n   \n```")
+
+
 @pytest.mark.parametrize(
     ("text", "match"),
     [
