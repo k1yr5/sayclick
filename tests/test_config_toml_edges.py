@@ -64,6 +64,8 @@ def test_fallback_rejects_inline_tables_with_the_offending_value() -> None:
     [
         "x = [1, 2] junk\n",
         'x = ["a]b"] trailing\n',
+        "x = ['a]b'] trailing\n",
+        'x = ["a\\"]b"] trailing\n',
         "x = [[1, 2], [3]] and more\n",
     ],
 )
