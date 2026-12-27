@@ -43,6 +43,8 @@ class KillSwitch:
         if not self.enabled:
             self.driver = "disabled"
             return self
+        if self._listener is not None:
+            return self
         if self.prefer_pynput and importlib.util.find_spec("pynput") is not None:
             try:
                 from pynput import keyboard  # type: ignore[import-not-found]
