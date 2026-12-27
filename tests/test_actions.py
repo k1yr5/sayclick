@@ -201,11 +201,21 @@ def test_resolve_pixel(action: Action, width: int, height: int, expected) -> Non
         (Action(kind="move", x=1.2, y=0.5), 1280, 720, "outside normalized bounds"),
         (Action(kind="click", x=-0.1, y=0.5), 1280, 720, "outside normalized bounds"),
         (Action(kind="move", x=None, y=0.5), 1280, 720, "has no coordinates"),
+        (Action(kind="move", x=float("nan"), y=0.5), 1280, 720, "must be finite numbers"),
+        (Action(kind="click", x=0.5, y=float("inf")), 1280, 720, "must be finite numbers"),
+        (Action(kind="move", x=0.5, y=float("-inf")), 1280, 720, "must be finite numbers"),
+        (Action(kind="move", x="0.5", y=0.5), 1280, 720, "must be finite numbers"),
     ],
 )
 def test_resolve_pixel_rejects_invalid(action: Action, width, height, match: str) -> None:
     with pytest.raises(ActionValidationError, match=match):
         resolve_pixel(action, width, height)
+
+
+def test_describe_action_falls_back_to_raw_kind_for_unknown_actions() -> None:
+    # resolve_pixel already returned None for non-geometric kinds; the text
+    # form should stay harmless if a hand-built Action carries an unknown kind.
+    assert describe_action(Action(kind="bogus", x=0.5, y=0.5)) == "bogus"
 
 
 def test_describe_action_outputs() -> None:
