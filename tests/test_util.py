@@ -21,6 +21,17 @@ def test_contains_surrogate_allows_valid_code_points_next_to_surrogate_range() -
     assert contains_surrogate("before\ud7ff\ue000after") is False
 
 
+def test_contains_surrogate_still_flags_paired_surrogate_code_units() -> None:
+    # CPython's UTF-8 codec rejects every surrogate code unit, including a
+    # high+low pair kept unmerged in the string, so these still cannot be
+    # written to UTF-8 outputs and must be flagged just like lone surrogates.
+    assert contains_surrogate("\ud83d\ude80") is True
+    assert contains_surrogate("\ud83d\ude80\udc00") is True
+    pair = "\ud83d\ude80"
+    assert pair.encode("utf-16-le", "surrogatepass").decode("utf-16-le") == "\U0001f680"
+    assert contains_surrogate("\U0001f680") is False
+
+
 def test_utc_now_iso_is_parseable_utc_with_millisecond_utc_designator() -> None:
     stamp = utc_now_iso()
     assert stamp.endswith("Z")
