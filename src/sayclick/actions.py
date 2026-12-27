@@ -322,10 +322,13 @@ def _shorten(text: str, limit: int = 60) -> str:
     preview = json.dumps(text, ensure_ascii=True)
     if len(preview) <= limit:
         return preview
+    if limit <= 0:
+        return ""
+    suffix = '..."' if limit >= 4 else "..."[:limit]
     # Stop on an escape boundary: an arbitrary slice can leave a dangling
     # backslash or half of a \uXXXX escape, so non-ASCII text near the cut
     # showed up as e.g. "caf\u00...".
-    end = limit - 3
+    end = limit - len(suffix)
     cut = 0
     while cut < end:
         if preview[cut] == "\\":
@@ -335,7 +338,7 @@ def _shorten(text: str, limit: int = 60) -> str:
             cut += step
         else:
             cut += 1
-    return preview[:cut] + '..."'
+    return preview[:cut] + suffix
 
 
 def _pixel_suffix(pixel: Optional[tuple[int, int]]) -> str:

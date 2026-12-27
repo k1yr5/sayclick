@@ -9,6 +9,7 @@ from sayclick.actions import (
     FASTPATH_ACTIONS,
     PLAN_HINT_ACTIONS,
     Action,
+    _shorten,
     describe_action,
     parse_action,
     resolve_pixel,
@@ -302,3 +303,17 @@ def test_describe_action_truncates_type_text_on_an_escape_boundary() -> None:
     quoted = describe_action(Action(kind="type", text="a" * 55 + '"'))
     assert quoted == 'type "' + "a" * 55 + '\\""'
     assert describe_action(Action(kind="type", text="é")) == 'type "\\u00e9"'
+
+def test_describe_action_preview_never_exceeds_the_shorten_limit() -> None:
+    # The closing quote plus ellipsis is four characters, so a plain ASCII
+    # preview used to come out one character over the 60-character budget.
+    long_type = describe_action(Action(kind="type", text="a" * 100))
+    assert long_type == 'type "' + "a" * 55 + '..."'
+    assert len(_shorten("a" * 100, 60)) == 60
+
+    assert _shorten("abcdef", 4) == '..."'
+    assert _shorten("abcdef", 3) == "..."
+    assert _shorten("abcdef", 1) == "."
+    assert _shorten("abcdef", 0) == ""
+    assert _shorten("abcdef", -5) == ""
+    assert _shorten("é" * 5, 4) == '..."'
