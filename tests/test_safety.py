@@ -145,3 +145,50 @@ def test_pynput_listener_starts_on_matching_key_and_stops_on_exit(
     assert switch._listener is None
     # Stopping an already stopped switch is a no-op.
     switch.stop()
+
+
+def test_pynput_start_failure_falls_back_to_win32_polling(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class _BrokenListener:
+        def __init__(self, on_press: object) -> None:
+            self.on_press = on_press
+
+        def start(self) -> None:
+            raise RuntimeError("listener startup failed")
+
+    class _FakeKey:
+        esc = "KEY_ESC"
+
+    fake_keyboard = SimpleNamespace(Key=_FakeKey, Listener=_BrokenListener)
+    fake_pynput = ModuleType("pynput")
+    fake_pynput.keyboard = fake_keyboard  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "pynput", fake_pynput)
+    monkeypatch.setitem(sys.modules, "pynput.keyboard", fake_keyboard)
+    monkeypatch.setattr(safety.importlib.util, "find_spec", lambda name: object())
+    monkeypatch.setattr(safety.sys, "platform", "win32")
+    monkeypatch.setattr(
+        ctypes,
+        "windll",
+        SimpleNamespace(user32=SimpleNamespace(GetAsyncKeyState=lambda vk: 0)),
+        raising=False,
+    )
+
+    switch = KillSwitch("esc", enabled=True).start()
+
+    assert switch.driver == "win32-poll"
+    assert switch._listener is None
+    assert switch.poll() is False
+
+
+def test_stop_swallows_listener_errors_and_clears_the_reference() -> None:
+    class _BrokenStopListener:
+        def stop(self) -> None:
+            raise RuntimeError("already stopped")
+
+    switch = KillSwitch("esc", enabled=True)
+    switch._listener = _BrokenStopListener()
+
+    switch.stop()
+
+    assert switch._listener is None
