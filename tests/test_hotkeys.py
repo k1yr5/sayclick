@@ -30,6 +30,8 @@ from sayclick.hotkeys import (
         ("pgup", "page_up"),
         ("PgDn", "page_down"),
         ("prtsc", "pause"),
+        ("prt sc", "pause"),
+        ("PRT-SC", "pause"),
         ("_esc_", "esc"),
         ("--F5--", "f5"),
         ("  _pgup_  ", "page_up"),
