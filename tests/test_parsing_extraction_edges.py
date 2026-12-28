@@ -40,3 +40,11 @@ def test_extract_handles_escaped_backslash_right_before_the_closing_quote() -> N
 def test_extract_accepts_closing_fence_with_trailing_explanation() -> None:
     text = '```json\n{"action": "wait", "seconds": 1}\n```\nI chose a short wait.'
     assert extract_json_object(text) == {"action": "wait", "seconds": 1}
+
+
+def test_extract_turns_pathologically_deep_json_into_a_schema_error() -> None:
+    # Brace scanning is iterative; the decoder recursion limit must still surface
+    # as a clean SchemaError so the repair loop can respond instead of crashing.
+    text = "{" * 2000 + "}" * 2000
+    with pytest.raises(SchemaError, match="could not parse JSON object"):
+        extract_json_object(text)
