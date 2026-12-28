@@ -341,3 +341,13 @@ def test_resolve_pixel_enforces_the_maximum_frame_dimension_and_accepts_the_boun
         resolve_pixel(action, MAX_FRAME_DIMENSION + 1, 720)
     with pytest.raises(ActionValidationError, match="frame height is too large"):
         resolve_pixel(action, 1280, MAX_FRAME_DIMENSION + 1)
+
+
+def test_key_length_limit_applies_after_surrounding_whitespace_is_trimmed() -> None:
+    # The reported key is the trimmed one, so padding around a 64-char combo
+    # must not push it over the limit; 65 real chars are still rejected.
+    padded = parse_action({"action": "key", "key": "   " + "k" * 64 + "  "})
+    assert padded.key == "k" * 64
+
+    with pytest.raises(ActionValidationError, match="key.key must be at most 64 characters"):
+        parse_action({"action": "key", "key": "  " + "k" * 65 + "  "})
