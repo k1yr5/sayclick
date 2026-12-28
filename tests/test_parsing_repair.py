@@ -118,6 +118,12 @@ def test_extract_strips_utf8_bom_before_json_or_fence() -> None:
     assert extract_json_object('\ufeff{"a": 1}') == {"a": 1}
     assert extract_json_object('\ufeff```json\n{"a": 2}\n```') == {"a": 2}
 
+def test_extract_strips_utf8_bom_after_leading_whitespace() -> None:
+    # A BOM can follow a leading newline when a model echoes a file or fence.
+    assert extract_json_object('\n\t\ufeff{"a": 1}') == {"a": 1}
+    assert extract_json_object(' \n\ufeff```json\n{"a": 2}\n```') == {"a": 2}
+    assert extract_json_object('\ufeff \n\ufeff{"a": 3}') == {"a": 3}
+
 def test_extract_rejects_non_text() -> None:
     with pytest.raises(SchemaError, match="expected model text"):
         extract_json_object(None)  # type: ignore[arg-type]
