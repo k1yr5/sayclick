@@ -38,6 +38,18 @@ def test_fallback_rejects_unterminated_string_continuing_a_multiline_array(text:
         parse_toml_text(text, force_fallback=True)
 
 
+@pytest.mark.parametrize("char", ["\x00", "\x01", "\x1b", "\x1f", "\x7f"])
+def test_fallback_rejects_raw_control_characters_in_literal_strings(char: str) -> None:
+    # TOML literal strings keep backslashes verbatim, but like basic strings
+    # they must not contain raw control characters other than tab. The
+    # fallback parser used to accept them, while tomllib rejects them.
+    with pytest.raises(ConfigError, match=r"^<config>:1: invalid string \(control character must be escaped\)$"):
+        parse_toml_text("x = 'a" + char + "b'\n", force_fallback=True)
+
+def test_fallback_allows_tab_and_printable_text_in_literal_strings() -> None:
+    text = "x = 'back\\slash\tok ✓'\n"
+    assert parse_toml_text(text, force_fallback=True) == {"x": "back\\slash\tok ✓"}
+
 def test_fallback_array_items_keep_escaped_quotes_and_commas() -> None:
     text = 'x = ["a\\"b, c", \'d, e\', "f"]\n'
     assert parse_toml_text(text, force_fallback=True) == {"x": ['a"b, c', "d, e", "f"]}

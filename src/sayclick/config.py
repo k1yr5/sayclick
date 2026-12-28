@@ -503,6 +503,14 @@ def _parse_toml_scalar(raw: str, source: str, lineno: int, _depth: int = 0) -> A
     if value.startswith("'"):
         if len(value) < 2 or not value.endswith("'") or "'" in value[1:-1]:
             raise ConfigError(f"{source}:{lineno}: invalid literal string")
+        for char in value[1:-1]:
+            code = ord(char)
+            # Literal strings keep backslashes verbatim, but TOML still forbids
+            # raw control characters here (tab is the only allowed exception).
+            if (code < 0x20 and char != "\t") or code == 0x7F:
+                raise ConfigError(
+                    f"{source}:{lineno}: invalid string (control character must be escaped)"
+                )
         return value[1:-1]
     if value.startswith("["):
         if not value.endswith("]"):
