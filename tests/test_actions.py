@@ -372,3 +372,19 @@ def test_parse_action_trims_surrounding_whitespace_on_button_and_direction() -> 
         parse_action(
             {"action": "scroll", "x": 0.5, "y": 0.5, "direction": "  ", "amount": 1}
         )
+
+
+def test_parse_action_accepts_exact_text_and_reason_length_limits() -> None:
+    typed = parse_action({"action": "type", "text": "t" * 2000})
+    assert len(typed.text or "") == 2000
+
+    reason = parse_action(
+        {"action": "wait", "seconds": 1, "reason": "r" * 500}, require_reason=True
+    )
+    assert len(reason.reason) == 500
+
+    spaced = parse_action(
+        {"action": "wait", "seconds": 1, "reason": "  " + "r" * 500 + "  "},
+        require_reason=True,
+    )
+    assert spaced.reason == "r" * 500
