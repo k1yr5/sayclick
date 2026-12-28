@@ -260,8 +260,9 @@ Notes:
 ## Configuration
 
 Precedence is **built-in defaults < `sayclick.toml` < environment variables**. Config path
-is resolved as `--config PATH` > `SAYCLICK_CONFIG` > `./sayclick.toml`. `--config` works
-both before and after the subcommand. Unknown TOML sections/keys are clean errors, not
+is resolved as `--config PATH` > `SAYCLICK_CONFIG` > `./sayclick.toml`. `doctor`, `run`,
+`plan`, and `voice` accept `--config` before or after the subcommand. `replay` reads only
+the trace, not a config file, and rejects `--config` after the subcommand. Unknown TOML sections/keys are clean errors, not
 silently ignored. API keys never belong in `sayclick.toml`.
 
 ```toml
