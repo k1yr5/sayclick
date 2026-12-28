@@ -351,3 +351,24 @@ def test_key_length_limit_applies_after_surrounding_whitespace_is_trimmed() -> N
 
     with pytest.raises(ActionValidationError, match="key.key must be at most 64 characters"):
         parse_action({"action": "key", "key": "  " + "k" * 65 + "  "})
+
+
+def test_parse_action_trims_surrounding_whitespace_on_button_and_direction() -> None:
+    click = parse_action(
+        {"action": "click", "x": 0.5, "y": 0.5, "button": "  Right\t", "clicks": 2}
+    )
+    assert click.button == "right"
+    assert click.clicks == 2
+
+    scroll = parse_action(
+        {"action": "scroll", "x": 0.25, "y": 0.75, "direction": " \nUp  ", "amount": 4}
+    )
+    assert scroll.direction == "up"
+    assert scroll.amount == 4
+
+    with pytest.raises(ActionValidationError, match="button must be one of"):
+        parse_action({"action": "click", "x": 0.5, "y": 0.5, "button": " \t "})
+    with pytest.raises(ActionValidationError, match="direction must be"):
+        parse_action(
+            {"action": "scroll", "x": 0.5, "y": 0.5, "direction": "  ", "amount": 1}
+        )
