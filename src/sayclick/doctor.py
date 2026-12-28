@@ -27,7 +27,13 @@ class Check:
 
 def _clip(text: str, limit: int = 420) -> str:
     cleaned = " ".join(text.split())
-    return cleaned if len(cleaned) <= limit else cleaned[: limit - 3] + "..."
+    if limit <= 0:
+        return ""
+    if len(cleaned) <= limit:
+        return cleaned
+    if limit <= 3:
+        return cleaned[:limit]
+    return cleaned[: limit - 3] + "..."
 
 
 def _check_python() -> Check:
