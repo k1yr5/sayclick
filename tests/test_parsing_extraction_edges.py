@@ -24,6 +24,13 @@ def test_extract_rejects_a_fenced_array_even_when_an_object_follows() -> None:
     with pytest.raises(SchemaError, match="JSON array"):
         extract_json_object(text)
 
+
+def test_extract_reports_plain_array_and_scalar_replies() -> None:
+    with pytest.raises(SchemaError, match=r"expected a single JSON object, got a JSON array"):
+        extract_json_object("[1, 2, 3]")
+    with pytest.raises(SchemaError, match=r"no JSON object found in model output"):
+        extract_json_object('"just a string"')
+
 def test_extract_handles_escaped_backslash_right_before_the_closing_quote() -> None:
     assert extract_json_object(r'{"path": "C:\\\\dir\\\\", "ok": true}') == {
         "path": "C:\\\\dir\\\\",
