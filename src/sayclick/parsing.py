@@ -136,7 +136,9 @@ def extract_json_object(text: str) -> dict[str, Any]:
 
     if not isinstance(text, str):
         raise SchemaError(f"expected model text, got {type(text).__name__}")
-    stripped = text.lstrip("\ufeff")
+    stripped = text.lstrip()
+    while stripped.startswith("\ufeff"):
+        stripped = stripped[1:].lstrip()
     full = stripped.strip()
     if not full:
         raise SchemaError("model returned an empty response; expected a JSON object")
