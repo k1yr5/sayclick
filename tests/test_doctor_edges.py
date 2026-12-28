@@ -8,8 +8,17 @@ import pytest
 
 from sayclick import doctor as doctor_module
 from sayclick.config import Config
-from sayclick.doctor import Check, _check_model_config, _check_python
+from sayclick.doctor import Check, _check_model_config, _check_python, _clip
 from sayclick.screen import make_synthetic_frame
+
+@pytest.mark.parametrize(
+    ("limit", "expected"),
+    [(-5, ""), (0, ""), (1, "a"), (2, "al"), (3, "alp"), (4, "a...")],
+)
+def test_clip_honors_small_and_non_positive_limits(limit: int, expected: str) -> None:
+    clipped = _clip("  alpha   beta  ", limit)
+    assert clipped == expected
+    assert len(clipped) <= max(limit, 0)
 
 @pytest.fixture(autouse=True)
 def fake_capture(monkeypatch: pytest.MonkeyPatch):
