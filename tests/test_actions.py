@@ -374,6 +374,20 @@ def test_parse_action_trims_surrounding_whitespace_on_button_and_direction() -> 
         )
 
 
+def test_parse_action_treats_explicit_null_metadata_as_absent() -> None:
+    action = parse_action(
+        {"action": "wait", "seconds": 1, "reason": None, "step_complete": None}
+    )
+    assert action.reason == ""
+    assert action.step_complete is False
+    assert action.to_dict() == {"action": "wait", "seconds": 1.0}
+
+    with pytest.raises(ActionValidationError, match="'reason' is required"):
+        parse_action(
+            {"action": "wait", "seconds": 1, "reason": None}, require_reason=True
+        )
+
+
 def test_parse_action_accepts_exact_text_and_reason_length_limits() -> None:
     typed = parse_action({"action": "type", "text": "t" * 2000})
     assert len(typed.text or "") == 2000
