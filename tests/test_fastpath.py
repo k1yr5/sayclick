@@ -295,3 +295,26 @@ def test_decide_forwards_on_event_sink_to_complete_json(monkeypatch: pytest.Monk
     assert action.kind == "wait"
     assert captured["on_event"] is record_event
     assert captured["label"] == "fast-path"
+
+
+def test_decide_finalizing_still_skips_bounds_on_an_empty_plan() -> None:
+    plan = Plan(goal="Already done", summary="Nothing to do.", success_criteria=(), steps=())
+    observation = SimpleNamespace(frame=None, summary="800x600 PNG")
+    backend = _RecordingBackend()
+    runner = FastPath(backend)  # type: ignore[arg-type]
+
+    action = runner.decide(
+        goal="Already done",
+        plan=plan,
+        step_index=-1,
+        observation=observation,
+        finalizing=True,
+    )
+
+    assert action.kind == "done"
+    assert len(backend.requests) == 1
+    context = backend.requests[0].context
+    assert context["finalizing"] is True
+    assert context["step"] is None
+    assert context["total_steps"] == 0
+    assert context["step_index"] == -1
