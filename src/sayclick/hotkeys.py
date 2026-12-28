@@ -32,6 +32,7 @@ _ALIASES = {
     "scrlk": "scroll_lock",
     "scrolllock": "scroll_lock",
     "prtsc": "pause",
+    "prt_sc": "pause",
     "pgup": "page_up",
     "pgdn": "page_down",
     # Aliases are looked up after separators become underscores, so the
